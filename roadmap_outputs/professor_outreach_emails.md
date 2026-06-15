@@ -37,8 +37,8 @@ Key quantitative findings across 9 Indian languages (41 words):
   (exceeding the theoretical maximum of 1.0 — indicating semantic inversion)
 - Control words (computer, water): avg distortion = 0.5618
 
-The project is live and interactive at: [YOUR_APP.streamlit.app]
-Source code and dataset: https://github.com/YOUR_USERNAME/cultural-blind-spots
+The project is live and interactive at: https://cultural-blind09-spots.streamlit.app
+Source code and dataset: https://github.com/hawkinggradia-commits/cultural-blind-spots
 A technical manuscript has been submitted for peer review at the
 Journal of Emerging Investigators.
 
@@ -53,7 +53,7 @@ Your Name
 Your School, City
 Grade [X] | Your City, India
 [your.email@example.com]
-GitHub: https://github.com/YOUR_USERNAME/cultural-blind-spots
+GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 
 ---
@@ -87,8 +87,8 @@ Key quantitative findings across 9 Indian languages (41 words):
   (exceeding the theoretical maximum of 1.0 — indicating semantic inversion)
 - Control words (computer, water): avg distortion = 0.5618
 
-The project is live and interactive at: [YOUR_APP.streamlit.app]
-Source code and dataset: https://github.com/YOUR_USERNAME/cultural-blind-spots
+The project is live and interactive at: https://cultural-blind09-spots.streamlit.app
+Source code and dataset: https://github.com/hawkinggradia-commits/cultural-blind-spots
 A technical manuscript has been submitted for peer review at the
 Journal of Emerging Investigators.
 
@@ -103,7 +103,7 @@ Your Name
 Your School, City
 Grade [X] | Your City, India
 [your.email@example.com]
-GitHub: https://github.com/YOUR_USERNAME/cultural-blind-spots
+GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 
 ---
@@ -137,8 +137,8 @@ Key quantitative findings across 9 Indian languages (41 words):
   (exceeding the theoretical maximum of 1.0 — indicating semantic inversion)
 - Control words (computer, water): avg distortion = 0.5618
 
-The project is live and interactive at: [YOUR_APP.streamlit.app]
-Source code and dataset: https://github.com/YOUR_USERNAME/cultural-blind-spots
+The project is live and interactive at: https://cultural-blind09-spots.streamlit.app
+Source code and dataset: https://github.com/hawkinggradia-commits/cultural-blind-spots
 A technical manuscript has been submitted for peer review at the
 Journal of Emerging Investigators.
 
@@ -153,7 +153,7 @@ Your Name
 Your School, City
 Grade [X] | Your City, India
 [your.email@example.com]
-GitHub: https://github.com/YOUR_USERNAME/cultural-blind-spots
+GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 
 ---
@@ -187,8 +187,8 @@ Key quantitative findings across 9 Indian languages (41 words):
   (exceeding the theoretical maximum of 1.0 — indicating semantic inversion)
 - Control words (computer, water): avg distortion = 0.5618
 
-The project is live and interactive at: [YOUR_APP.streamlit.app]
-Source code and dataset: https://github.com/YOUR_USERNAME/cultural-blind-spots
+The project is live and interactive at: https://cultural-blind09-spots.streamlit.app
+Source code and dataset: https://github.com/hawkinggradia-commits/cultural-blind-spots
 A technical manuscript has been submitted for peer review at the
 Journal of Emerging Investigators.
 
@@ -203,7 +203,7 @@ Your Name
 Your School, City
 Grade [X] | Your City, India
 [your.email@example.com]
-GitHub: https://github.com/YOUR_USERNAME/cultural-blind-spots
+GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 
 ---
@@ -237,8 +237,8 @@ Key quantitative findings across 9 Indian languages (41 words):
   (exceeding the theoretical maximum of 1.0 — indicating semantic inversion)
 - Control words (computer, water): avg distortion = 0.5618
 
-The project is live and interactive at: [YOUR_APP.streamlit.app]
-Source code and dataset: https://github.com/YOUR_USERNAME/cultural-blind-spots
+The project is live and interactive at: https://cultural-blind09-spots.streamlit.app
+Source code and dataset: https://github.com/hawkinggradia-commits/cultural-blind-spots
 A technical manuscript has been submitted for peer review at the
 Journal of Emerging Investigators.
 
@@ -253,7 +253,7 @@ Your Name
 Your School, City
 Grade [X] | Your City, India
 [your.email@example.com]
-GitHub: https://github.com/YOUR_USERNAME/cultural-blind-spots
+GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 
 ---

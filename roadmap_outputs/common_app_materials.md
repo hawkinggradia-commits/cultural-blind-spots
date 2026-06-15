@@ -36,7 +36,7 @@ Cultural Blind Spots — Open-Source NLP Project
 ## 2. Additional Information Section (650 words max)
 
 ```
-My Cultural Blind Spots project (https://github.com/YOUR_USERNAME/cultural-blind-spots)
+My Cultural Blind Spots project (https://github.com/hawkinggradia-commits/cultural-blind-spots)
 quantifies how AI embedding models systematically distort the meaning of culturally
 unique Indian words. Using cosine similarity — a mathematical metric measuring the
 angle between high-dimensional vectors — I audited 41 words across Hindi, Tamil,
@@ -53,7 +53,7 @@ Control words (computer, water) scored 0.5618 — a
 Switching to a multilingual model reduced average distortion by 16.0%, confirming
 that cultural bias is architectural and correctable — not inherent.
 
-The interactive live demo is at: [YOUR_APP.streamlit.app]
+The interactive live demo is at: https://cultural-blind09-spots.streamlit.app
 A technical manuscript has been submitted to the Journal of Emerging Investigators.
 ```
 
@@ -115,7 +115,7 @@ where I can learn to do that rigorously.
 • Built open-source NLP pipeline auditing cultural semantic drift in AI embedding
   models across 9 Indian languages; avg distortion 0.838 vs control 0.562
 
-• Deployed interactive Streamlit dashboard (live at [YOUR_APP.streamlit.app]) with cosine
+• Deployed interactive Streamlit dashboard (live at https://cultural-blind09-spots.streamlit.app) with cosine
   similarity scatter plots, language radar charts, and word-level detail modals
 
 • Discovered semantic inversion phenomenon: "Adda" (Bengali) scored 1.010,
@@ -135,7 +135,7 @@ where I can learn to do that rigorously.
 ```
 High school researcher | Built an open-source AI auditing tool that quantifies
 cultural semantic drift in Indian language embeddings using cosine similarity.
-Live demo: [YOUR_APP.streamlit.app] | Research: https://github.com/YOUR_USERNAME/cultural-blind-spots
+Live demo: https://cultural-blind09-spots.streamlit.app | Research: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 
 ---
