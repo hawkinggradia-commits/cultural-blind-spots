@@ -91,21 +91,21 @@ class EmbeddingEngine:
         if model is not None:
             self._local_model = model
             self._backend = "local"
-            print("✅ Backend: local sentence-transformers")
+            print("[OK] Backend: local sentence-transformers")
             return
 
         # Test HF API reachability
         test = _embed_via_hf_api(["hello"], self.model_name, self.hf_token)
         if test is not None:
             self._backend = "hf_api"
-            print("✅ Backend: Hugging Face Inference API")
+            print("[OK] Backend: Hugging Face Inference API")
             return
 
         # Absolute fallback — random unit vectors (for demo only)
         self._backend = "random"
         print(
-            "⚠️  WARNING: No embedding backend available. "
-            "Using random vectors — results will NOT be meaningful.\n"
+            "[WARN] No embedding backend available. "
+            "Using random vectors - results will NOT be meaningful.\n"
             "Install sentence-transformers: pip install sentence-transformers"
         )
 
