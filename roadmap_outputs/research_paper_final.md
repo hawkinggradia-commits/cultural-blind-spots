@@ -4,7 +4,7 @@
 
 **Author:** Your Name
 **Affiliation:** Your School, City
-**Repository:** https://github.com/YOUR_USERNAME/cultural-blind-spots
+**Repository:** https://github.com/hawkinggradia-commits/cultural-blind-spots
 **Keywords:** Natural Language Processing, Cultural Bias, Embedding Models,
 Cosine Similarity, Indian Languages, Semantic Drift
 
@@ -272,4 +272,4 @@ the NLP community to extend this work to other underrepresented language familie
 ---
 
 *Manuscript submitted for peer review.*
-*Live demo: [STREAMLIT URL] · Code: https://github.com/YOUR_USERNAME/cultural-blind-spots*
+*Live demo: [STREAMLIT URL] · Code: https://github.com/hawkinggradia-commits/cultural-blind-spots*
