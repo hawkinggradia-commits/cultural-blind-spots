@@ -2,8 +2,8 @@
 
 **Technical Note** · Pre-print · June 2026
 
-**Author:** Your Name
-**Affiliation:** Your School, City
+**Author:** Somesh Hadimani
+**Affiliation:** Government PU College Bailhongal, Yargatti, Karnataka
 **Repository:** https://github.com/hawkinggradia-commits/cultural-blind-spots
 **Keywords:** Natural Language Processing, Cultural Bias, Embedding Models,
 Cosine Similarity, Indian Languages, Semantic Drift
