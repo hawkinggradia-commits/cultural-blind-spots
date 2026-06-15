@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.env
+venv/
+.venv/
+
+# HuggingFace cache (large, don't commit)
+~/.cache/huggingface/
+.cache/
+
+# Generated outputs (regenerate with python main.py)
+cultural_blind_spots_dashboard.html
+dashboard_english_model.html
+dashboard_multilingual_model.html
+roadmap_outputs/experiment_data.json
+
+# OS
+.DS_Store
+Thumbs.db

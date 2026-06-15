@@ -1,0 +1,19 @@
+NEXT STEP: Push to GitHub
+=========================
+1. Create a new EMPTY repository at: https://github.com/new
+   Name: cultural-blind-spots
+   Visibility: Public
+   Do NOT initialise with README (we already have one)
+
+2. Run these commands in your terminal:
+   cd "D:\CODE\New folder\cultural_blind_spots"
+   git remote add origin https://github.com/YOUR_USERNAME/cultural-blind-spots.git
+   git branch -M main
+   git push -u origin main
+
+3. After pushing:
+   - Go to https://share.streamlit.io
+   - Click "New app"
+   - Select repo: cultural-blind-spots
+   - Main file: streamlit_app.py
+   - Click Deploy
