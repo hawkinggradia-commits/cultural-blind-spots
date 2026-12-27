@@ -20,8 +20,8 @@ Generated: 2026-06-15
 ```
 Dear Dr./Mr./Ms. [Last Name],
 
-I am a high school student from Your City, India, currently in Grade [X] at
-Your School, City. I have been following Cornell NLP Group's work on cross-lingual NLP and language grounding,
+I am a high school student from Yargatti, Karnataka, India, currently in Grade [X] at
+Government PU College Bailhongal, Yargatti, Karnataka. I have been following Cornell NLP Group's work on cross-lingual NLP and language grounding,
 particularly your 2023 paper on multilingual semantic similarity, which directly informed independent research
 I have conducted over the past several weeks.
 
@@ -49,9 +49,9 @@ from your group. Any guidance would be invaluable as I refine the methodology.
 Thank you sincerely for your time and for your important work.
 
 Respectfully,
-Your Name
-Your School, City
-Grade [X] | Your City, India
+Somesh Hadimani
+Government PU College Bailhongal, Yargatti, Karnataka
+Grade [X] | Yargatti, Karnataka, India
 [your.email@example.com]
 GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
@@ -70,8 +70,8 @@ GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 Dear Dr./Mr./Ms. [Last Name],
 
-I am a high school student from Your City, India, currently in Grade [X] at
-Your School, City. I have been following AI4Bharat's work on Indian language NLP and low-resource languages,
+I am a high school student from Yargatti, Karnataka, India, currently in Grade [X] at
+Government PU College Bailhongal, Yargatti, Karnataka. I have been following AI4Bharat's work on Indian language NLP and low-resource languages,
 particularly the IndicNLP project, which directly informed independent research
 I have conducted over the past several weeks.
 
@@ -99,9 +99,9 @@ from your group. Any guidance would be invaluable as I refine the methodology.
 Thank you sincerely for your time and for your important work.
 
 Respectfully,
-Your Name
-Your School, City
-Grade [X] | Your City, India
+Somesh Hadimani
+Government PU College Bailhongal, Yargatti, Karnataka
+Grade [X] | Yargatti, Karnataka, India
 [your.email@example.com]
 GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
@@ -120,8 +120,8 @@ GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 Dear Dr./Mr./Ms. [Last Name],
 
-I am a high school student from Your City, India, currently in Grade [X] at
-Your School, City. I have been following Microsoft Research India's work on multilingual AI and cultural fairness,
+I am a high school student from Yargatti, Karnataka, India, currently in Grade [X] at
+Government PU College Bailhongal, Yargatti, Karnataka. I have been following Microsoft Research India's work on multilingual AI and cultural fairness,
 particularly Project Turing and multilingual model research, which directly informed independent research
 I have conducted over the past several weeks.
 
@@ -149,9 +149,9 @@ from your group. Any guidance would be invaluable as I refine the methodology.
 Thank you sincerely for your time and for your important work.
 
 Respectfully,
-Your Name
-Your School, City
-Grade [X] | Your City, India
+Somesh Hadimani
+Government PU College Bailhongal, Yargatti, Karnataka
+Grade [X] | Yargatti, Karnataka, India
 [your.email@example.com]
 GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
@@ -170,8 +170,8 @@ GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 Dear Dr./Mr./Ms. [Last Name],
 
-I am a high school student from Your City, India, currently in Grade [X] at
-Your School, City. I have been following LTRC (Language Technologies Research Centre)'s work on Indian language resources and NLP tools,
+I am a high school student from Yargatti, Karnataka, India, currently in Grade [X] at
+Government PU College Bailhongal, Yargatti, Karnataka. I have been following LTRC (Language Technologies Research Centre)'s work on Indian language resources and NLP tools,
 particularly the Samanantar parallel corpus, which directly informed independent research
 I have conducted over the past several weeks.
 
@@ -199,9 +199,9 @@ from your group. Any guidance would be invaluable as I refine the methodology.
 Thank you sincerely for your time and for your important work.
 
 Respectfully,
-Your Name
-Your School, City
-Grade [X] | Your City, India
+Somesh Hadimani
+Government PU College Bailhongal, Yargatti, Karnataka
+Grade [X] | Yargatti, Karnataka, India
 [your.email@example.com]
 GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
@@ -220,8 +220,8 @@ GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```
 Dear Dr./Mr./Ms. [Last Name],
 
-I am a high school student from Your City, India, currently in Grade [X] at
-Your School, City. I have been following SocialNLP Research's work on NLP in social and cultural contexts,
+I am a high school student from Yargatti, Karnataka, India, currently in Grade [X] at
+Government PU College Bailhongal, Yargatti, Karnataka. I have been following SocialNLP Research's work on NLP in social and cultural contexts,
 particularly cultural bias in language models, which directly informed independent research
 I have conducted over the past several weeks.
 
@@ -249,9 +249,9 @@ from your group. Any guidance would be invaluable as I refine the methodology.
 Thank you sincerely for your time and for your important work.
 
 Respectfully,
-Your Name
-Your School, City
-Grade [X] | Your City, India
+Somesh Hadimani
+Government PU College Bailhongal, Yargatti, Karnataka
+Grade [X] | Yargatti, Karnataka, India
 [your.email@example.com]
 GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
 ```

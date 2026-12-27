@@ -19,3 +19,13 @@ roadmap_outputs/experiment_data.json
 # OS
 .DS_Store
 Thumbs.db
+
+# Environment & secrets
+.env*
+!.env.example
+.streamlit/secrets.toml
+
+# Build & heavy folders
+build/
+dist/
+node_modules/

@@ -1,0 +1,111 @@
+TO:      mlap@inf.ed.ac.uk
+SUBJECT: Student Researcher from Rural India: Open-Source AI Cultural Bias Audit — Seeking Feedback & Scholarship Guidance
+
+---
+
+Dear Professor Lapata,
+
+My name is Somesh Hadimani, and I am a Grade 12 student writing to you from Yargatti,
+a small town in rural Karnataka, India.
+
+I am reaching out because of your work on multilingual NLP, cross-lingual text generation, and semantic representation — specifically "Structured Summarization of Academic Publications" and cross-lingual transfer work.
+I have spent the past several weeks completing an independent research project
+that I believe connects directly to your lab's interests, and I am hoping you
+might offer 10 minutes of expert feedback.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+THE RESEARCH
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+I built an open-source pipeline that quantifies semantic drift in AI embedding
+models when processing culturally unique Indian language words — using cosine
+distance across a three-way similarity triangle:
+
+    original word  →  English translation  →  back-translation
+
+This gives a mathematical "Distortion Score" D ∈ [0, 1+] measuring exactly
+how much cultural meaning an embedding model loses or inverts.
+
+KEY FINDINGS across 41 words in 9 Indian languages:
+
+  • English-centric model (all-MiniLM-L6-v2):
+    Average distortion = 0.8379  ← all 41 words: CRITICAL severity
+
+  • Multilingual model (paraphrase-multilingual-MiniLM-L12-v2):
+    Average distortion = 0.7037  ← 16.0% improvement
+
+  • Most severe blind spot: Adda (আড্ডা) (Bengali)
+    Distortion = 1.010 — EXCEEDS the theoretical maximum of 1.0
+    (the model does not just lose the meaning — it inverts it)
+
+  • Control words (computer, water): avg distortion = 0.562
+    Ratio (Indian cultural vocabulary / control) = 1.5×
+
+WHY Edinburgh NLP Group SPECIFICALLY: The Edinburgh NLP Group's work on meaning representation across languages is precisely the theoretical foundation my cosine-similarity audit builds on. Your lab measures how well models represent meaning — I measure where they fail.
+
+LIVE DEMO:   https://cultural-blind09-spots.streamlit.app
+SOURCE CODE: https://github.com/hawkinggradia-commits/cultural-blind-spots
+MANUSCRIPT:  Under review — Journal of Emerging Investigators (JEI)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+MY BACKGROUND
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+A word about my background: I study at a government-funded public college
+in Yargatti — a small town of roughly 5,000 people in the Belagavi district of
+rural Karnataka, India. I do not have access to a university lab, a research
+mentor, or institutional computing resources. Every line of code in this project
+was written on a personal laptop, every concept self-taught through papers and
+online resources. I am the first person at my college to publish open-source AI
+research.
+
+I share this not to seek sympathy, but because it is directly relevant to why
+I am writing to you: I cannot afford an international university education
+without financial support. My research demonstrates, I hope, that the only
+thing separating me from students at well-resourced institutions is access —
+not ability or drive.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+A RESPECTFUL REQUEST REGARDING FUNDING
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+I am writing to you not only for academic feedback but also to ask, respectfully,
+whether you are aware of any scholarships, bursaries, or research opportunities
+at your institution that support international students from low-income
+backgrounds in India. Even a pointer to the right funding page or contact
+person at your university would be transformative for me.
+
+Specific scholarships I have already identified and plan to apply to:
+  [UK]  Chevening Scholarship | Commonwealth Scholarship | university merit awards
+  [AU]  Australia Awards Scholarship | university international merit scholarships
+
+If you know of any research studentships, summer programmes, or funded
+positions in your group that welcome self-taught students from developing
+countries, I would be deeply grateful to learn about them.
+
+I am specifically interested in opportunities at University of Edinburgh.
+The University of Edinburgh Global Scholarship / EPSRC studentships would be transformative for a student in my circumstances.
+If you have a moment to point me toward the right contact or funding page,
+I would be profoundly grateful.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Even a single sentence of feedback on my methodology — from someone with your
+expertise — would carry more weight than months of self-study. Thank you deeply
+for your time and for your important contributions to multilingual NLP.
+
+With great respect,
+
+Somesh Hadimani
+Grade 12 | Government PU College Bailhongal, Yargatti, Karnataka
+Yargatti, Karnataka, India
+GitHub:    https://github.com/hawkinggradia-commits/cultural-blind-spots
+Live Demo: https://cultural-blind09-spots.streamlit.app
+
+---
+[ NOTES BEFORE SENDING — DELETE THIS SECTION ]
+  * Double-check the email address on the professor's lab page
+  * Add one sentence referencing a SPECIFIC paper of theirs by exact title
+  * Send Tuesday or Wednesday, 9–11am UK/AU local time
+  * Follow up ONCE after 2 weeks if no reply
+  * Scholarship to research: University of Edinburgh Global Scholarship / EPSRC studentships

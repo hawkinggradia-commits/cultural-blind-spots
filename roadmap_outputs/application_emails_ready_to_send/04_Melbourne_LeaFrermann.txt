@@ -1,0 +1,32 @@
+To: lea.frermann@unimelb.edu.au
+Subject: Application for Undergraduate Research / Data Analyst Role — Self-Taught AI Programmer from Rural India
+
+Dear Dr. Frermann,
+
+My name is Somesh Hadimani, and I am a Grade 12 student from Yargatti, a small village of 5,000 people in rural Karnataka, India. I study at a government-funded public college. I am writing to express my strong interest in joining your lab as an undergraduate researcher, data analyst, or programmer, as I look toward my undergraduate and further education in Computer Science and Artificial Intelligence commencing in 2027. 
+
+I have been following your research on representational fairness in embeddings and bias in NLP, and I am deeply inspired by your work on "Does Representational Fairness Imply Empirical Fairness?".
+
+Because I do not have access to a university lab, a research mentor, or institutional computing resources, I have spent the last year entirely self-teaching Computer Science and AI through research papers and open-source documentation. Recently, I successfully built and deployed a complete, end-to-end NLP research project on my personal laptop:
+
+Project: Quantifying Cultural Blind Spots in Multilingual AI Embeddings
+I built an open-source pipeline that measures semantic drift in AI embedding models when processing culturally unique Indian language words. Using a three-way cosine similarity triangle (original word -> English translation -> back-translation), I mathematically proved that models like all-MiniLM-L6-v2 experience an average distortion of 0.8379 for Indian cultural vocabulary—effectively inverting their cultural meaning.
+
+* Live Interactive Dashboard: https://cultural-blind09-spots.streamlit.app
+* Open-Source GitHub Repository: https://github.com/hawkinggradia-commits/cultural-blind-spots
+* Status: The manuscript is currently under review at the Journal of Emerging Investigators (JEI).
+
+I share my background not to seek sympathy, but to demonstrate my work ethic. My research proves that the only thing separating me from students at well-resourced institutions is access to opportunities—not ability, drive, or technical capability.
+
+My Request Regarding Scholarships
+I am writing to formally ask if there is any pathway for me to contribute to your research group as a remote research assistant or intern. Furthermore, because I come from a low-income background, I cannot afford an international university education without financial support. I would be profoundly grateful if you could advise me on whether your university offers full scholarships, bursaries, or funded positions for international undergraduate students in my circumstances, and if you might support my application for them.
+
+Thank you sincerely for your time and consideration. I have attached a link to my GitHub and Live Demo for your review, and I would be honored to have a brief interview with you.
+
+With great respect,
+
+Somesh Hadimani
+Grade 12 | Government PU College Bailhongal
+Yargatti, Karnataka, India
+GitHub: https://github.com/hawkinggradia-commits/cultural-blind-spots
+Live Demo: https://cultural-blind09-spots.streamlit.app
