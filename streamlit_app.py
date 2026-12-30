@@ -24,6 +24,7 @@ from indic_lab_engine import (
     build_community_preservation_bundle,
     build_custom_safe_prompt,
     build_export_payloads,
+    build_guardrail_kit,
     build_harms_export_payloads,
     compute_atlas_pca,
     compute_language_category_heatmap,
@@ -438,11 +439,11 @@ html, body, [class*="css"] {
 }
 .stTabs [data-baseweb="tab"] {
     font-family: 'Inter', sans-serif;
-    font-size: 0.88rem;
+    font-size: 0.83rem;
     font-weight: 600;
     color: var(--ink-soft);
     border-radius: 7px;
-    padding: 0.48rem 0.95rem;
+    padding: 0.44rem 0.72rem;
 }
 .stTabs [aria-selected="true"] {
     background: var(--ink) !important;
@@ -735,6 +736,34 @@ html, body, [class*="css"] {
     margin-top: 0.75rem;
     padding-top: 0.55rem;
     border-top: 1px solid var(--border);
+}
+
+/* MIT Public Good / Open-Source Guardrail Banner */
+.public-good-banner {
+    background: linear-gradient(135deg, #F0FDFA 0%, #FFFFFF 65%, #FFF7ED 100%);
+    border: 1px solid var(--preserve-border);
+    border-left: 4px solid var(--preserve);
+    border-radius: 12px;
+    padding: 1.15rem 1.35rem;
+    margin-bottom: 1.05rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+}
+.mit-pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.70rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #115E59;
+    background: #CCFBF1;
+    border: 1px solid #5EEAD4;
+    border-radius: 999px;
+    padding: 0.25rem 0.72rem;
+    white-space: nowrap;
 }
 
 .footer-editorial {
@@ -1514,14 +1543,15 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab3, tab4 = st.tabs([
+    tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab_kit, tab3, tab4 = st.tabs([
         "1 · Telephone Lab",
         "2 · Token X-Ray",
         "3 · Cultural Bridges",
         "4 · Harm Auditor",
         "5 · Preserve a Word",
-        "6 · Drift Atlas",
-        "7 · Math & Export",
+        "6 · Fix Your AI (Kit)",
+        "7 · Drift Atlas",
+        "8 · Math & Export",
     ])
 
     # ═════════════════════════════════════════════════════════════════════════
@@ -2218,7 +2248,134 @@ def main() -> None:
             st.code(bundle["anchor_sentence"], language="markdown")
 
     # ═════════════════════════════════════════════════════════════════════════
-    # TAB 6 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
+    # TAB 6 — FIX YOUR OWN AI (FREE CULTURAL GUARDRAIL KIT FOR AI BUILDERS)
+    # ═════════════════════════════════════════════════════════════════════════
+    with tab_kit:
+        st.markdown('<div class="sec-h">Fix Your Own AI — Free Open-Source Cultural Guardrail Kit</div>', unsafe_allow_html=True)
+        st.markdown(
+            """
+<div class="public-good-banner">
+  <div>
+    <div style="font-family:'Newsreader',Georgia,serif;font-size:1.22rem;font-weight:700;color:#18181B;">
+      Public-Good Cultural Guardrail Infrastructure
+    </div>
+    <div style="font-size:0.88rem;color:#44403C;margin-top:0.2rem;">
+      <b>Free forever for educators, rural clinics, and open-source builders.</b>
+      Pick your target Indian languages and domain to generate a zero-dependency System Prompt,
+      Python <code>cultural_anchor()</code> helper, and RAG/evaluation JSON glossary.
+    </div>
+  </div>
+  <span class="mit-pill">MIT Open-Source · Public Good · $0 Forever</span>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+        all_9_langs = list(data["languages"])
+        k_c1, k_c2, k_c3 = st.columns([1.8, 1.35, 0.95])
+        with k_c1:
+            include_all_langs = st.checkbox("Include all 9 Indian languages", value=False, key="kit_all_langs")
+            chosen_langs = st.multiselect(
+                "Target Indian Languages",
+                options=all_9_langs,
+                default=all_9_langs if include_all_langs else ["Kannada", "Hindi", "Tamil", "Marathi", "Telugu"],
+                disabled=include_all_langs,
+                key="kit_langs_select",
+            )
+            effective_langs = tuple(all_9_langs) if include_all_langs else tuple(chosen_langs or all_9_langs)
+        with k_c2:
+            kit_domain = st.radio(
+                "Application Domain",
+                options=["Healthcare", "Education", "Civic Tech", "General Chat"],
+                horizontal=False,
+                key="kit_domain_radio",
+            )
+        with k_c3:
+            kit_threshold = st.slider(
+                "Min Drift Threshold",
+                min_value=0.30,
+                max_value=0.85,
+                value=0.50,
+                step=0.05,
+                help="Include terms whose baseline all-MiniLM-L6-v2 drift meets or exceeds this score.",
+                key="kit_drift_slider",
+            )
+
+        kit = build_guardrail_kit(effective_langs, kit_domain, float(kit_threshold))
+
+        st.markdown(
+            f"""
+<div class="kpi-grid-4" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+  <div class="kpi-box">
+    <div class="kpi-eyebrow">Target Languages Bundled</div>
+    <div class="kpi-num">{len(kit['languages'])} / 9</div>
+    <div class="kpi-sub">{html.escape(", ".join(kit['languages']))}</div>
+  </div>
+  <div class="kpi-box drift">
+    <div class="kpi-eyebrow">High-Drift Guardrail Terms</div>
+    <div class="kpi-num drift-txt">{kit['term_count']}</div>
+    <div class="kpi-sub">Domain: <b>{html.escape(kit['domain'])}</b> · Drift ≥ {kit_threshold:.2f}</div>
+  </div>
+  <div class="kpi-box preserve">
+    <div class="kpi-eyebrow">Mean Anchor Repair Gain</div>
+    <div class="kpi-num preserve-txt">+{kit['mean_repair_gain_pct']:.1f}%</div>
+    <div class="kpi-sub">Expected drift cut across bundled glossary</div>
+  </div>
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+        st.download_button(
+            "Download Complete MIT Guardrail Kit (.zip — Prompt + Python + JSON + LICENSE)",
+            data=kit["zip_bytes"],
+            file_name=f"cultural_guardrail_kit_{kit['domain_slug']}.zip",
+            mime="application/zip",
+            type="primary",
+            **_fw(st.download_button),
+        )
+
+        # Artifact 1: System Prompt Guardrail
+        st.markdown('<div class="sec-h">1 · System Prompt Guardrail (<code>system_prompt_guardrail.md</code>)</div>', unsafe_allow_html=True)
+        st.caption("Hover the top-right corner to copy straight into ChatGPT, Claude, Gemini, or any open-weights LLM system prompt.")
+        st.code(kit["system_prompt"], language="markdown")
+        st.download_button(
+            "Download System Prompt (.md)",
+            data=kit["system_prompt"].encode("utf-8"),
+            file_name=f"system_prompt_guardrail_{kit['domain_slug']}.md",
+            mime="text/markdown",
+            **_fw(st.download_button),
+        )
+
+        # Artifact 2: Python cultural_anchor() Helper
+        st.markdown('<div class="sec-h">2 · Python <code>cultural_anchor()</code> Helper (<code>cultural_guardrail.py</code>)</div>', unsafe_allow_html=True)
+        st.caption("Zero external dependencies — wraps our Cultural Anchor Repair logic so any Python app protects nuance before calling an LLM.")
+        with st.expander("Preview cultural_anchor() Output Live on a Bundled Term"):
+            st.markdown(f"**Sample input:** `{kit['sample_input']}`")
+            st.code(kit["sample_output"], language="text")
+        st.code(kit["python_helper"], language="python")
+        st.download_button(
+            "Download Python Helper (cultural_guardrail.py)",
+            data=kit["python_helper"].encode("utf-8"),
+            file_name="cultural_guardrail.py",
+            mime="text/x-python",
+            **_fw(st.download_button),
+        )
+
+        # Artifact 3: JSON Cultural Glossary for RAG / Eval pipelines
+        st.markdown('<div class="sec-h">3 · JSON Cultural Glossary for RAG & Evaluation (<code>cultural_glossary.json</code>)</div>', unsafe_allow_html=True)
+        st.caption("Drop directly into vector databases, RAG lookup dictionaries, or automated multilingual evaluation suites.")
+        st.code(kit["json_glossary"], language="json")
+        st.download_button(
+            "Download JSON Cultural Glossary (.json)",
+            data=kit["json_glossary"].encode("utf-8"),
+            file_name=f"cultural_glossary_{kit['domain_slug']}.json",
+            mime="application/json",
+            **_fw(st.download_button),
+        )
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # TAB 7 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
     # ═════════════════════════════════════════════════════════════════════════
     with tab3:
         atlas_model = st.selectbox(

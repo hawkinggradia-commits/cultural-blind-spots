@@ -24,7 +24,7 @@ Auditing culturally unique Indian kinship, philosophical, and idiomatic terms us
 
 ---
 
-## Interactive 7-Tab Research Lab
+## Interactive 8-Tab Research Lab
 
 1. **Tab 1 — Multi-Hop “Semantic Telephone” Simulator & Triangle Lab**
    - Top 4 KPI cards: Baseline Mean Drift (`0.8379`), Angular Meaning Shift ($\theta^\circ$), Mean Tokenization Tax ($\times$), and Anchor Repair Gain (`%`).
@@ -47,12 +47,16 @@ Auditing culturally unique Indian kinship, philosophical, and idiomatic terms us
    - Participatory keepsake generator inviting visitors from any culture worldwide to submit a word from their family's language.
    - Runs instant offline Tokenization Tax + Cultural Context Anchor preview, exports downloadable **SVG**, printable **HTML**, and **Markdown** Cultural Preservation Cards, and provides a pre-filled **Submit to Open Community Dataset (via GitHub)** Issue button (zero backend database needed).
 
-6. **Tab 6 — Cross-Lingual Atlas & 2025–2026 Research Context**
+6. **Tab 6 — Fix Your Own AI (Free Open-Source Cultural Guardrail Kit)**
+   - MIT-licensed public-good builder kit (*“Free forever for educators, rural clinics, and open-source builders”*).
+   - Dynamically generates a tailored **System Prompt Guardrail (`.md`)**, zero-dependency **Python `cultural_anchor()` helper (`.py`)**, **RAG/Eval JSON Cultural Glossary (`.json`)**, and an all-in-one **`.zip` bundle** with `LICENSE`.
+
+7. **Tab 7 — Cross-Lingual Atlas & 2025–2026 Research Context**
    - Interactive **2D PCA Vector Space Map** (`scikit-learn`) of all 9 Indian languages vs. English literal anchors.
    - **9-Language × 4-Category Drift Heatmap** (*Kinship & Honorifics*, *Philosophy*, *Everyday Idioms*, *Literal Controls*).
    - Research positioning alongside **BharatBBQ (2025)**, **AI4Bharat Indic-Bias (2025)**, **MILU (NAACL 2025)**, **Indic-QA Benchmark (NAACL 2025)**, and **mmBERT (Sept 2025)**.
 
-7. **Tab 7 — Formal Math, Transparency & 1-Click Export**
+8. **Tab 8 — Formal Math, Transparency & 1-Click Export**
    - `st.latex` definitions for Cosine Similarity, Three-Way Triangle Drift, Angular Shift, Multi-Hop Decay Rate, Token Fertility Ratio, and Anchor Repair Gain.
    - Reproducibility note + one-click **CSV / JSON Audit Report** exports and **BibTeX** citation.
 

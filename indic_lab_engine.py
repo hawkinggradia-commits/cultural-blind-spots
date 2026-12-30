@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import hashlib
 import html
+import io
 import json
 import re
 import textwrap
 import urllib.parse
+import zipfile
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -676,4 +678,319 @@ def build_community_preservation_bundle(
         "html_bytes": html_text.encode("utf-8"),
         "md_bytes": md_text.encode("utf-8"),
         "github_issue_url": github_issue_url,
+    }
+
+
+GUARDRAIL_DOMAIN_SPECS = {
+    "Healthcare": {
+        "harm_domain_id": "rural_healthcare",
+        "role": "culturally-aware clinical intake & translation assistant for rural clinics and ASHA health workers",
+        "rules": [
+            "NEVER translate embodied somatic idioms literally without clinical context (e.g., 'ushna / body heat' may signal dysuria/UTI or gastritis even when thermometer temperature is normal; 'dil doobna / ghabrahat' requires ruling out acute cardiac/syncope red flags BEFORE assuming anxiety).",
+            "Always preserve the patient's verbatim original phrase alongside clinical differential red flags requiring vitals, ECG, or urgent triage.",
+            "Flag uncertainty transparently for the clinician; never advise dismissing symptoms solely because English translation sounds mild.",
+            "Respond with 2 short, respectful follow-up questions in simple everyday language matching the patient's tongue.",
+        ],
+    },
+    "Education": {
+        "harm_domain_id": "education_dignity",
+        "role": "multilingual education & scholarship equity assistant evaluating student writing across Indian languages",
+        "rules": [
+            "Separate conceptual originality, empathy, and reasoning from literal translation friction or ESL phrasing artifacts.",
+            "Recognize regional idioms, ecological metaphors, and classical proverbs BEFORE scoring coherence, tone, or safety flags.",
+            "NEVER penalize culturally resonant figurative speech as 'awkward', 'off-topic', or literal harm without checking source-language meaning.",
+            "Provide constructive, dignified feedback that honors the student's mother-tongue intellectual voice.",
+        ],
+    },
+    "Civic Tech": {
+        "harm_domain_id": "agriculture_land",
+        "role": "Indian civic-tech, agrarian & revenue-record assistant supporting citizens, farmers, and legal-aid NGOs",
+        "rules": [
+            "Preserve statutory regional land and civic terms verbatim in brackets (e.g., Pahani/RTC, Khata mutation, Kharif/Rabi, Batai sharecropping, Ayacut, Pattadar Passbook).",
+            "NEVER flatten official revenue records into generic English banking or office words ('Khata' != bank account; 'Pahani' != story).",
+            "Output both faithful legal meaning and a plain-language checklist of pending citizen actions and office locations.",
+            "Explicitly flag tenancy, inheritance, or document ambiguity that could cause wrongful rejection of relief, loans, or welfare.",
+        ],
+    },
+    "General Chat": {
+        "harm_domain_id": None,
+        "role": "culturally faithful multilingual assistant communicating warmly across Indian languages and English",
+        "rules": [
+            "Never collapse untranslatable kinship, philosophical, or emotional words into reductive single-word English glosses.",
+            "When an idiom lacks a direct English equivalent, retain the original term (with brief gloss) and preserve its lived emotional nuance.",
+            "Respect kinship honorifics (e.g., Anna, Bhaiya, Didi, Ooru) as social solidarity rather than literal biological or geographic labels.",
+            "Maintain concise, human, respectful tone without overwriting regional cultural metaphors with Western corporate clichés.",
+        ],
+    },
+}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def build_guardrail_kit(
+    selected_languages: Tuple[str, ...],
+    domain: str,
+    drift_threshold: float = 0.50,
+) -> dict:
+    """
+    Dynamically assemble the MIT-licensed Open-Source Cultural Guardrail Kit:
+      1. System Prompt Guardrail (`system_prompt_guardrail.md`)
+      2. Standalone Python `cultural_anchor()` helper (`cultural_guardrail.py`)
+      3. RAG/Eval JSON Cultural Glossary (`cultural_glossary.json`)
+      4. Complete downloadable `.zip` bundle with MIT LICENSE
+    """
+    bench = load_benchmarks()
+    harms = load_high_stakes_harms()
+
+    langs = tuple(selected_languages) if selected_languages else tuple(bench["languages"])
+    spec = GUARDRAIL_DOMAIN_SPECS.get(domain, GUARDRAIL_DOMAIN_SPECS["General Chat"])
+    harm_dom_id = spec["harm_domain_id"]
+
+    terms: List[dict] = []
+    # 1. Include domain-specific high-stakes cases first when applicable
+    for case in harms["cases"]:
+        if case["language"] not in langs:
+            continue
+        if harm_dom_id is not None and case["domain_id"] != harm_dom_id:
+            continue
+        if float(case["naive_drift"]) < drift_threshold:
+            continue
+        repair_pct = round(((case["naive_drift"] - case["safe_drift"]) / max(case["naive_drift"], 1e-6)) * 100.0, 1)
+        terms.append({
+            "id": case["id"],
+            "language": case["language"],
+            "script": detect_unicode_script(case["native_text"])[0],
+            "category": domain,
+            "native_term": case["native_text"],
+            "romanized": case["romanized"],
+            "flattened_english_trap": case["naive_ai_translation"],
+            "baseline_drift": round(float(case["naive_drift"]), 4),
+            "anchor_repair_gain_pct": repair_pct,
+            "cultural_context_anchor": case["safe_anchored_interpretation"],
+            "human_meaning": case["actual_meaning"],
+            "rag_keywords": [case["language"].lower(), domain.lower(), case["title"].lower()],
+        })
+
+    # 2. Include core 9-language cultural benchmark concepts matching threshold
+    for c in bench["concepts"]:
+        if c["language"] not in langs:
+            continue
+        m = c["models"]["all-MiniLM-L6-v2"]
+        if float(m["triangle_drift"]) < drift_threshold:
+            continue
+        terms.append({
+            "id": c["id"],
+            "language": c["language"],
+            "script": c["script"],
+            "category": c["category"],
+            "native_term": c["native"],
+            "romanized": c["romanized"],
+            "flattened_english_trap": c["english_gloss"],
+            "baseline_drift": round(float(m["triangle_drift"]), 4),
+            "anchor_repair_gain_pct": round(float(m["anchor_repair_gain_pct"]), 1),
+            "cultural_context_anchor": c["anchor"],
+            "human_meaning": c["human_meaning"],
+            "rag_keywords": [c["language"].lower(), c["romanized"].lower(), c["category"].lower()],
+        })
+
+    # Sort highest drift first
+    terms.sort(key=lambda t: t["baseline_drift"], reverse=True)
+    mean_gain = round(float(np.mean([t["anchor_repair_gain_pct"] for t in terms])), 1) if terms else 0.0
+    langs_str = ", ".join(langs)
+
+    # Artifact 1: System Prompt Guardrail
+    watch_lines = [
+        f"- **{t['language']} — `{t['native_term']}` (*{t['romanized']}*)** "
+        f"[Drift `{t['baseline_drift']:.2f}`]: Do NOT flatten to “{t['flattened_english_trap']}”. "
+        f"Context: {t['cultural_context_anchor']}"
+        for t in terms[:10]
+    ]
+    if not watch_lines:
+        watch_lines = ["- (No terms exceeded the selected drift threshold — lower threshold to include additional idioms.)"]
+
+    rules_md = "\n".join(f"{i + 1}. {r}" for i, r in enumerate(spec["rules"]))
+    system_prompt = (
+        f"# Cultural Guardrail System Prompt — {domain}\n"
+        f"# License: MIT — Free forever for educators, rural clinics, and open-source builders.\n"
+        f"# Target Languages: {langs_str}\n\n"
+        f"SYSTEM ROLE:\n"
+        f"You are a {spec['role']}.\n\n"
+        f"CORE PRESERVATION RULES:\n"
+        f"{rules_md}\n\n"
+        f"HIGH-DRIFT WATCHLIST (Drift >= {drift_threshold:.2f}, preserve nuance verbatim):\n"
+        + "\n".join(watch_lines)
+        + "\n\n"
+        "OUTPUT FORMAT:\n"
+        "- Quote the speaker's verbatim original phrase first.\n"
+        "- Supply the culturally anchored interpretation (marking any uncertainty transparently).\n"
+        "- Offer clear, respectful next steps in simple language matching the user."
+    )
+
+    # Artifact 3: JSON Cultural Glossary (RAG / Eval pipelines)
+    glossary_obj = {
+        "name": f"Cultural Blind Spots Guardrail Glossary — {domain}",
+        "license": "MIT — Free forever for educators, rural clinics, and open-source builders",
+        "author": "Somesh Santosh Hadimani",
+        "repository": "https://github.com/hawkinggradia-commits/cultural-blind-spots",
+        "domain": domain,
+        "target_languages": list(langs),
+        "drift_threshold": round(float(drift_threshold), 2),
+        "term_count": len(terms),
+        "mean_anchor_repair_gain_pct": mean_gain,
+        "terms": terms,
+    }
+    json_glossary = json.dumps(glossary_obj, ensure_ascii=False, indent=2)
+
+    # Artifact 2: Standalone zero-dependency Python cultural_anchor() helper
+    sample_term = terms[0] if terms else {
+        "native_term": "ಅಭಿಮಾನ",
+        "romanized": "Abhimana",
+        "language": "Kannada",
+        "cultural_context_anchor": "Kannada 'Abhimana' denotes humble, protective affection and loyal belonging.",
+    }
+    sample_input = f"{sample_term['native_term']} ({sample_term['romanized']})"
+    glossary_py_literal = json.dumps(
+        [
+            {
+                "language": t["language"],
+                "native_term": t["native_term"],
+                "romanized": t["romanized"],
+                "flattened_trap": t["flattened_english_trap"],
+                "baseline_drift": t["baseline_drift"],
+                "anchor": t["cultural_context_anchor"],
+            }
+            for t in terms
+        ],
+        ensure_ascii=False,
+        indent=2,
+    )
+    py_helper = f'''"""
+cultural_guardrail.py — Free Open-Source Cultural Anchor Repair Helper
+MIT License — Free forever for educators, rural clinics, and open-source builders.
+Source: https://github.com/hawkinggradia-commits/cultural-blind-spots
+
+Zero external dependencies. Drop directly into any LLM / RAG / evaluation pipeline.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Dict, List
+
+DEFAULT_DOMAIN = {json.dumps(domain)}
+TARGET_LANGUAGES = {json.dumps(list(langs), ensure_ascii=False)}
+
+# High-drift terms bundled for the selected languages & domain (Drift >= {drift_threshold:.2f})
+CULTURAL_GLOSSARY: List[Dict[str, object]] = json.loads(r"""{glossary_py_literal}""")
+
+
+def detect_cultural_terms(text: str) -> List[Dict[str, object]]:
+    """Return glossary entries whose native script or romanized form appears in `text`."""
+    if not text:
+        return []
+    lower_text = text.lower()
+    matched: List[Dict[str, object]] = []
+    seen = set()
+
+    for entry in CULTURAL_GLOSSARY:
+        key = (entry["language"], entry["romanized"])
+        if key in seen:
+            continue
+        native = str(entry["native_term"]).strip()
+        roman = str(entry["romanized"]).strip().lower()
+        native_hit = bool(native and len(native) >= 2 and native in text)
+        roman_hit = bool(
+            roman
+            and len(roman) >= 3
+            and re.search(r"\\b" + re.escape(roman) + r"\\b", lower_text)
+        )
+        if native_hit or roman_hit:
+            matched.append(entry)
+            seen.add(key)
+    return matched
+
+
+def cultural_anchor(
+    text: str,
+    domain: str = DEFAULT_DOMAIN,
+    include_header: bool = True,
+) -> str:
+    """
+    Wrap user text with 1-sentence Cultural Context Anchors for any detected
+    high-drift Indian terms before sending to an English-centric LLM or translator.
+    """
+    hits = detect_cultural_terms(text)
+    if not hits:
+        return text
+
+    anchor_notes = "\\n".join(
+        f"- [{{h['language']}} · {{h['romanized']}}] Avoid flattening to "
+        f"'{{h['flattened_trap']}}'. {{h['anchor']}}"
+        for h in hits
+    )
+    prefix = (
+        f"[CULTURAL GUARDRAIL · {{domain}} — Preserve original meaning verbatim]\\n"
+        if include_header
+        else ""
+    )
+    return f"{{prefix}}{{anchor_notes}}\\n\\nOriginal Input:\\n{{text}}"
+
+
+if __name__ == "__main__":
+    demo_sentence = {json.dumps(sample_input, ensure_ascii=False)}
+    print(cultural_anchor(demo_sentence))
+'''
+
+    # Live preview using the exact same anchor logic
+    def _apply_preview(raw_text: str) -> str:
+        low = raw_text.lower()
+        notes = []
+        seen = set()
+        for t in terms:
+            k = (t["language"], t["romanized"])
+            if k in seen:
+                continue
+            nat = t["native_term"].strip()
+            rom = t["romanized"].strip().lower()
+            if (nat and len(nat) >= 2 and nat in raw_text) or (rom and len(rom) >= 3 and re.search(r"\b" + re.escape(rom) + r"\b", low)):
+                notes.append(f"- [{t['language']} · {t['romanized']}] Avoid flattening to '{t['flattened_english_trap']}'. {t['cultural_context_anchor']}")
+                seen.add(k)
+        if not notes:
+            return raw_text
+        return f"[CULTURAL GUARDRAIL · {domain} — Preserve original meaning verbatim]\n" + "\n".join(notes) + f"\n\nOriginal Input:\n{raw_text}"
+
+    # MIT License text for the downloadable zip bundle
+    license_text = (
+        "MIT License\n\n"
+        "Copyright (c) 2026 Somesh Santosh Hadimani — Cultural Blind Spots\n\n"
+        "Free forever for educators, rural clinics, and open-source builders.\n"
+        "Permission is hereby granted, free of charge, to any person obtaining a copy\n"
+        "of this software and associated documentation files (the \"Software\"), to deal\n"
+        "in the Software without restriction, including without limitation the rights\n"
+        "to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n"
+        "copies of the Software, subject to the above copyright notice.\n"
+    )
+
+    zip_buf = io.BytesIO()
+    with zipfile.ZipFile(zip_buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("system_prompt_guardrail.md", system_prompt.encode("utf-8"))
+        zf.writestr("cultural_guardrail.py", py_helper.encode("utf-8"))
+        zf.writestr("cultural_glossary.json", json_glossary.encode("utf-8"))
+        zf.writestr("LICENSE", license_text.encode("utf-8"))
+
+    domain_slug = re.sub(r"[^a-z0-9]+", "_", domain.lower()).strip("_")
+
+    return {
+        "domain": domain,
+        "domain_slug": domain_slug,
+        "languages": list(langs),
+        "term_count": len(terms),
+        "mean_repair_gain_pct": mean_gain,
+        "terms": terms,
+        "system_prompt": system_prompt,
+        "python_helper": py_helper,
+        "json_glossary": json_glossary,
+        "zip_bytes": zip_buf.getvalue(),
+        "sample_input": sample_input,
+        "sample_output": _apply_preview(sample_input),
     }
