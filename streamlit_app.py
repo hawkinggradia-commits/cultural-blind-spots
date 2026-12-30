@@ -1,44 +1,41 @@
 """
-streamlit_app.py — Cross-Lingual Semantic Drift Auditor
-Research-grade interactive NLP audit tool evaluating how English-centric vs.
-multilingual sentence embedding models represent Indian cultural idioms,
-philosophical terms, and parallel cross-lingual sentences.
-
-Designed for instant zero-login, zero-API-key execution on Streamlit Community Cloud.
+streamlit_app.py — Cross-Lingual Semantic Drift Research Lab
+Warm editorial "Distill.pub" interactive NLP research tool by Somesh Santosh Hadimani.
+Evaluates semantic drift, multi-hop translation decay, cultural context anchor repair,
+and Indic tokenization tax across 9 Indian languages — zero PyTorch, zero API keys,
+zero login walls, <2s boot on Streamlit Community Cloud.
 """
 
 from __future__ import annotations
 
 import html
 import inspect
+import math
 from typing import Dict, List
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from sklearn.decomposition import PCA
 
-from drift_auditor import (
-    classify_drift,
-    compute_audit_metrics,
-    embed_custom_sentences,
-    get_category_drift_comparison,
-    get_corpus_dataframe,
-    get_live_encoder_status,
-    load_benchmark_store,
+from indic_lab_engine import (
+    analyze_custom_tokenization,
+    build_export_payloads,
+    compute_atlas_pca,
+    compute_language_category_heatmap,
+    load_benchmarks,
 )
 
 st.set_page_config(
-    page_title="Cross-Lingual Semantic Drift Auditor",
-    page_icon="∑",
+    page_title="Cultural Blind Spots · Cross-Lingual Semantic Drift Lab",
+    page_icon="◈",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
 
-def _full_width_kwargs(fn) -> dict:
-    """Return version-safe full-width kwarg with zero deprecation warnings."""
+def _fw(fn) -> dict:
+    """Version-safe full-width kwarg (zero deprecation warnings on Streamlit 1.69+)."""
     params = inspect.signature(fn).parameters
     if "width" in params:
         return {"width": "stretch"}
@@ -47,33 +44,30 @@ def _full_width_kwargs(fn) -> dict:
     return {}
 
 
-# ── Minimalist Academic CSS ──────────────────────────────────────────────────
+# ── Distill.pub Warm Archival Paper CSS ──────────────────────────────────────
 st.markdown(
     """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Kannada:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Malayalam:wght@400;600&family=Noto+Sans+Gujarati:wght@400;600&family=Noto+Sans+Gurmukhi:wght@400;600&display=swap');
 
 :root {
-    --ink: #0f172a;
-    --ink-muted: #475569;
-    --ink-subtle: #64748b;
-    --bg: #f8fafc;
-    --card: #ffffff;
-    --border: #e2e8f0;
-    --border-strong: #cbd5e1;
-    --accent: #1e3a8a;
-    --accent-soft: #eff6ff;
-    --drift-red: #b91c1c;
-    --drift-amber: #b45309;
-    --drift-green: #15803d;
+    --paper: #FAF9F6;
+    --card: #FFFFFF;
+    --border: #E7E5E4;
+    --border-strong: #D6D3D1;
+    --ink: #18181B;
+    --ink-soft: #44403C;
+    --ink-muted: #78716C;
+    --drift: #C2410C;
+    --drift-soft: #FFF7ED;
+    --drift-border: #FDBA74;
+    --preserve: #0F766E;
+    --preserve-soft: #F0FDFA;
+    --preserve-border: #99F6E4;
+    --amber: #B45309;
 }
 
-html, body, [class*="css"] {
-    font-family: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Tamil', 'Noto Sans Telugu', sans-serif;
-    color: var(--ink);
-}
-
-/* Hide default Streamlit clutter */
+/* Hide default Streamlit chrome */
 #MainMenu { visibility: hidden; }
 footer { visibility: hidden; }
 header { visibility: hidden; }
@@ -82,279 +76,398 @@ header { visibility: hidden; }
 .stAppDeployButton { display: none; }
 
 .stApp {
-    background-color: var(--bg);
+    background-color: var(--paper);
+    color: var(--ink);
+}
+
+html, body, [class*="css"] {
+    font-family: 'Inter', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil',
+                 'Noto Sans Telugu', 'Noto Sans Bengali', 'Noto Sans Malayalam',
+                 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', sans-serif;
+    color: var(--ink);
 }
 
 .block-container {
     max-width: 1180px;
-    padding-top: 2rem;
+    padding-top: 1.8rem;
     padding-bottom: 3rem;
 }
 
-/* Hero Banner */
-.hero-wrap {
+/* Editorial Masthead */
+.masthead {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 1.75rem 2rem 1.5rem 2rem;
+    border-top: 3px solid var(--ink);
+    border-radius: 10px;
+    padding: 2rem 2.25rem 1.7rem 2.25rem;
     margin-bottom: 1.25rem;
-    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 2px 10px rgba(24, 24, 27, 0.03);
 }
-.hero-top-row {
+.meta-ribbon {
     display: flex;
     justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-bottom: 0.65rem;
-}
-.eyebrow {
+    gap: 0.6rem;
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.09em;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
-    color: var(--accent);
-    background: var(--accent-soft);
-    border: 1px solid #bfdbfe;
-    border-radius: 999px;
-    padding: 0.25rem 0.75rem;
+    color: var(--ink-muted);
+    padding-bottom: 0.85rem;
+    margin-bottom: 0.95rem;
+    border-bottom: 1px solid var(--border);
 }
-.mode-pill {
+.status-dot {
+    color: var(--preserve);
+    font-weight: 600;
+}
+.masthead h1 {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 2.55rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.12;
+    color: var(--ink);
+    margin: 0 0 0.55rem 0;
+}
+.masthead-deck {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.16rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    max-width: 880px;
+    margin: 0 0 1.1rem 0;
+}
+.author-note {
+    background: var(--paper);
+    border-left: 3px solid var(--drift);
+    padding: 0.85rem 1.15rem;
+    border-radius: 0 8px 8px 0;
+    font-size: 0.89rem;
+    line-height: 1.58;
+    color: var(--ink-soft);
+}
+.author-note strong { color: var(--ink); }
+.author-sig {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.72rem;
-    font-weight: 500;
-    color: #334155;
-    background: #f1f5f9;
-    border: 1px solid var(--border-strong);
-    border-radius: 999px;
-    padding: 0.24rem 0.75rem;
-}
-.hero-title {
-    font-family: 'Source Serif 4', Georgia, serif;
-    font-size: 2.15rem;
-    font-weight: 700;
-    line-height: 1.18;
-    letter-spacing: -0.02em;
-    color: var(--ink);
-    margin: 0.15rem 0 0.5rem 0;
-}
-.hero-subtitle {
-    font-size: 0.98rem;
-    line-height: 1.6;
     color: var(--ink-muted);
-    max-width: 900px;
-    margin: 0;
+    margin-top: 0.35rem;
 }
 
-/* KPI Summary Cards */
-.kpi-grid {
+/* KPI Grid */
+.kpi-grid-4 {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 1rem;
-    margin: 0.9rem 0 1.4rem 0;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin: 0.65rem 0 1.3rem 0;
 }
-@media (max-width: 820px) {
-    .kpi-grid { grid-template-columns: 1fr; }
+@media (max-width: 900px) {
+    .kpi-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-.kpi-card {
+@media (max-width: 560px) {
+    .kpi-grid-4 { grid-template-columns: 1fr; }
+}
+.kpi-box {
     background: var(--card);
     border: 1px solid var(--border);
-    border-top: 3px solid var(--accent);
-    border-radius: 12px;
-    padding: 1.15rem 1.35rem;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    border-top: 3px solid var(--ink);
 }
-.kpi-card.kpi-drift { border-top-color: #b91c1c; }
-.kpi-card.kpi-pair { border-top-color: #0f766e; }
-.kpi-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.71rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.07em;
-    color: var(--ink-subtle);
-    margin-bottom: 0.35rem;
-}
-.kpi-value {
-    font-family: 'Inter', sans-serif;
-    font-size: 1.95rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.025em;
-    color: var(--ink);
-    line-height: 1.15;
-}
-.kpi-value.pair-val {
-    font-size: 1.35rem;
-    line-height: 1.35;
-}
-.kpi-note {
-    font-size: 0.80rem;
-    color: var(--ink-muted);
-    margin-top: 0.38rem;
-    line-height: 1.4;
-}
-.sev-badge {
-    display: inline-block;
+.kpi-box.drift { border-top-color: var(--drift); }
+.kpi-box.preserve { border-top-color: var(--preserve); }
+.kpi-box.amber { border-top-color: var(--amber); }
+.kpi-eyebrow {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.68rem;
     font-weight: 600;
-    padding: 0.12rem 0.5rem;
-    border-radius: 999px;
-    margin-left: 0.4rem;
-    vertical-align: middle;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    margin-bottom: 0.25rem;
+}
+.kpi-num {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.12;
+    color: var(--ink);
+}
+.kpi-num.drift-txt { color: var(--drift); }
+.kpi-num.preserve-txt { color: var(--preserve); }
+.kpi-sub {
+    font-size: 0.77rem;
+    color: var(--ink-muted);
+    margin-top: 0.28rem;
+    line-height: 1.35;
 }
 
-/* Academic Cards */
-.paper-card {
+/* Concept Editorial Card */
+.concept-card {
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 1.25rem 1.45rem;
-    margin-bottom: 1.15rem;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    border-radius: 10px;
+    padding: 1.2rem 1.4rem;
+    margin-bottom: 1rem;
 }
-.paper-card-header {
+.concept-top {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-bottom: 0.45rem;
+    gap: 0.6rem;
+    margin-bottom: 0.35rem;
 }
-.paper-phrase {
-    font-size: 1.32rem;
+.concept-native {
+    font-size: 1.55rem;
     font-weight: 600;
     color: var(--ink);
-    font-family: 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Inter', sans-serif;
 }
-.cat-chip {
+.concept-roman {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.2rem;
+    font-style: italic;
+    color: var(--ink-soft);
+    margin-left: 0.5rem;
+}
+.tag-pill {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.69rem;
     font-weight: 600;
-    color: var(--accent);
-    background: var(--accent-soft);
-    border: 1px solid #bfdbfe;
+    padding: 0.2rem 0.6rem;
     border-radius: 999px;
-    padding: 0.18rem 0.6rem;
+    border: 1px solid var(--border-strong);
+    background: var(--paper);
+    color: var(--ink-soft);
 }
-.paper-gloss {
-    font-size: 0.90rem;
+.anchor-banner {
+    background: var(--preserve-soft);
+    border: 1px solid var(--preserve-border);
+    border-radius: 8px;
+    padding: 0.65rem 0.95rem;
+    font-size: 0.84rem;
+    color: #134E4A;
+    margin-top: 0.65rem;
+}
+
+/* Hop Strip */
+.hop-strip {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.55rem;
+    margin: 0.6rem 0 1.25rem 0;
+}
+@media (max-width: 980px) {
+    .hop-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    .hop-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.hop-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--drift);
+    border-radius: 8px;
+    padding: 0.65rem 0.72rem;
+}
+.hop-card.anchored { border-top-color: var(--preserve); }
+.hop-idx {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.66rem;
+    font-weight: 600;
     color: var(--ink-muted);
-    margin-bottom: 0.55rem;
+    text-transform: uppercase;
 }
-.paper-context {
-    font-size: 0.89rem;
-    line-height: 1.58;
-    color: #334155;
+.hop-text {
+    font-size: 0.80rem;
+    line-height: 1.38;
+    color: var(--ink);
+    margin: 0.32rem 0 0.4rem 0;
+    min-height: 2.6rem;
+}
+.hop-metric {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.69rem;
+    font-weight: 600;
+    color: var(--drift);
+}
+.hop-metric.anchored { color: var(--preserve); }
+
+/* Grade Cards */
+.grade-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin-top: 0.6rem;
+}
+@media (max-width: 720px) {
+    .grade-row { grid-template-columns: 1fr; }
+}
+.grade-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.85rem 1rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.grade-letter {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.85rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* Token Pills */
+.token-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    margin-bottom: 0.8rem;
+}
+.token-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+    margin-top: 0.55rem;
+}
+.tok {
+    font-family: 'JetBrains Mono', 'Noto Sans Kannada', 'Noto Sans Devanagari',
+                 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Bengali',
+                 'Noto Sans Malayalam', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', monospace;
+    font-size: 0.82rem;
+    padding: 0.22rem 0.48rem;
+    border-radius: 5px;
+    border: 1px solid var(--border-strong);
+    background: #F5F5F4;
+    color: var(--ink);
+}
+.tok-en {
+    background: var(--preserve-soft);
+    border-color: var(--preserve-border);
+    color: #115E59;
+}
+.tok-frag {
+    background: var(--drift-soft);
+    border-color: var(--drift-border);
+    color: #9A3412;
+}
+.tok-spm {
+    background: #EFF6FF;
+    border-color: #BFDBFE;
+    color: #1E3A8A;
+}
+
+/* Literature Cards */
+.lit-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-top: 0.65rem;
+}
+@media (max-width: 780px) {
+    .lit-grid { grid-template-columns: 1fr; }
+}
+.lit-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--ink);
+    border-radius: 0 10px 10px 0;
+    padding: 1rem 1.15rem;
+}
+.lit-card.teal { border-left-color: var(--preserve); }
+.lit-card.drift { border-left-color: var(--drift); }
+.lit-venue {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.lit-title {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0.22rem 0 0.35rem 0;
+}
+.lit-body {
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: var(--ink-soft);
     margin: 0;
 }
 
-.section-title {
-    font-family: 'Source Serif 4', Georgia, serif;
-    font-size: 1.32rem;
+/* Section Typography */
+.sec-h {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.42rem;
     font-weight: 700;
     color: var(--ink);
-    margin: 0.4rem 0 0.25rem 0;
+    margin: 0.7rem 0 0.15rem 0;
+    letter-spacing: -0.015em;
 }
-.section-caption {
-    font-size: 0.86rem;
+.sec-sub {
+    font-size: 0.87rem;
     color: var(--ink-muted);
     margin-bottom: 0.75rem;
+    line-height: 1.5;
 }
 
-/* Styled Tabs */
+/* Tabs styling */
 .stTabs [data-baseweb="tab-list"] {
     gap: 0.35rem;
-    background: #ffffff;
+    background: var(--card);
     border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 0.3rem;
+    padding: 0.28rem;
     margin-bottom: 1.15rem;
 }
 .stTabs [data-baseweb="tab"] {
     font-family: 'Inter', sans-serif;
-    font-size: 0.90rem;
+    font-size: 0.88rem;
     font-weight: 600;
-    color: var(--ink-muted);
+    color: var(--ink-soft);
     border-radius: 7px;
-    padding: 0.5rem 1.05rem;
-    height: auto;
+    padding: 0.48rem 0.95rem;
 }
 .stTabs [aria-selected="true"] {
-    background: var(--accent) !important;
-    color: #ffffff !important;
+    background: var(--ink) !important;
+    color: #FAF9F6 !important;
 }
-.stTabs [data-baseweb="tab-highlight"] {
-    display: none;
-}
+.stTabs [data-baseweb="tab-highlight"] { display: none; }
 
-/* Subtle note box */
-.callout-note {
-    background: #f8fafc;
-    border-left: 3px solid var(--accent);
-    border-top: 1px solid var(--border);
-    border-right: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-    border-radius: 0 10px 10px 0;
-    padding: 0.95rem 1.2rem;
-    font-size: 0.88rem;
-    line-height: 1.58;
-    color: #334155;
-    margin: 0.6rem 0 1rem 0;
-}
-.callout-warn {
-    background: #fffbeb;
-    border-left: 3px solid #b45309;
-    border-top: 1px solid #fde68a;
-    border-right: 1px solid #fde68a;
-    border-bottom: 1px solid #fde68a;
-    border-radius: 0 10px 10px 0;
-    padding: 1rem 1.25rem;
-    font-size: 0.88rem;
-    line-height: 1.6;
-    color: #451a03;
-    margin: 0.6rem 0 1rem 0;
-}
-
-.metric-strip {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.85rem;
-    margin: 0.75rem 0 1rem 0;
-}
-@media (max-width: 720px) {
-    .metric-strip { grid-template-columns: 1fr; }
-}
-.metric-mini {
-    background: #ffffff;
+.paper-note {
+    background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 0.85rem 1rem;
-}
-.metric-mini-label {
-    font-family: 'JetBrains Mono', monospace;
-    font-size: 0.68rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--ink-subtle);
-}
-.metric-mini-val {
-    font-size: 1.25rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink);
-    margin-top: 0.15rem;
+    border-left: 3px solid var(--preserve);
+    border-radius: 0 8px 8px 0;
+    padding: 0.9rem 1.15rem;
+    font-size: 0.87rem;
+    line-height: 1.58;
+    color: var(--ink-soft);
+    margin: 0.5rem 0 1rem 0;
 }
 
-.footer-note {
+.footer-editorial {
     text-align: center;
     font-size: 0.78rem;
-    color: var(--ink-subtle);
+    color: var(--ink-muted);
     border-top: 1px solid var(--border);
     padding-top: 1.1rem;
     margin-top: 2rem;
+    font-family: 'Inter', sans-serif;
+}
+.footer-editorial a {
+    color: var(--drift);
+    text-decoration: none;
+    font-weight: 500;
 }
 </style>
 """,
@@ -362,749 +475,888 @@ header { visibility: hidden; }
 )
 
 
-def _render_kpi_cards(audit: dict) -> None:
-    mean_cos = audit["mean_cosine_similarity"]
-    drift_idx = audit["semantic_drift_index"]
-    pw_cos = audit["pairwise_mean_cosine_similarity"]
-    la, lb, pair_drift, pair_sim = audit["highest_drift_pair"]
-    sev_label, sev_fg, sev_bg = classify_drift(drift_idx)
-
-    st.markdown(
-        f"""
-<div class="kpi-grid">
-  <div class="kpi-card">
-    <div class="kpi-label">Mean Cosine Similarity</div>
-    <div class="kpi-value">{mean_cos:.3f}</div>
-    <div class="kpi-note">
-      English anchor ↔ Indic sentences &nbsp;·&nbsp; All-pair mean: <b>{pw_cos:.3f}</b>
-    </div>
-  </div>
-  <div class="kpi-card kpi-drift">
-    <div class="kpi-label">Semantic Drift Index (1 − cos)</div>
-    <div class="kpi-value">{drift_idx:.3f}<span class="sev-badge" style="color:{sev_fg};background:{sev_bg};">{sev_label}</span></div>
-    <div class="kpi-note">
-      0.000 = identical vector alignment &nbsp;·&nbsp; 1.000 = orthogonal collapse
-    </div>
-  </div>
-  <div class="kpi-card kpi-pair">
-    <div class="kpi-label">Highest-Drift Language Pair</div>
-    <div class="kpi-value pair-val">{html.escape(la)} ↔ {html.escape(lb)}</div>
-    <div class="kpi-note">
-      Drift: <b>{pair_drift:.3f}</b> &nbsp;·&nbsp; Cosine similarity: <b>{pair_sim:.3f}</b>
-    </div>
-  </div>
-</div>
-""",
-        unsafe_allow_html=True,
-    )
+def _render_token_pills(tokens: List[str], css_class_fn) -> str:
+    spans = []
+    for t in tokens:
+        cls = css_class_fn(t)
+        spans.append(f'<span class="tok {cls}">{html.escape(t)}</span>')
+    return f'<div class="token-wrap">{"".join(spans)}</div>'
 
 
-def _build_heatmap_figure(audit: dict, labels: List[str], texts: List[str]) -> go.Figure:
-    sim = audit["sim_matrix"]
-    drift = audit["drift_matrix"]
-    n = len(labels)
+def _build_telephone_animator(hops_un: List[dict], hops_an: List[dict], anchored: bool, concept_label: str) -> go.Figure:
+    """
+    Interactive Plotly 5-Hop "Semantic Telephone" Decay Animator with Play/Pause
+    and Hop 0..5 slider. Shows unanchored drift spiraling outward in vermilion
+    and (when anchored) snapping back into the deep-teal preservation orbit.
+    """
+    active_hops = hops_an if anchored else hops_un
+    line_color = "#0F766E" if anchored else "#C2410C"
+    max_r = 1.25
 
-    customdata = []
-    text_annot = []
-    for i in range(n):
-        cd_row = []
-        tx_row = []
-        for j in range(n):
-            p_a = (texts[i][:55] + "…") if len(texts[i]) > 55 else texts[i]
-            p_b = (texts[j][:55] + "…") if len(texts[j]) > 55 else texts[j]
-            cd_row.append([labels[i], labels[j], p_a, p_b, float(drift[i, j])])
-            tx_row.append(f"{sim[i, j]:.2f}")
-        customdata.append(cd_row)
-        text_annot.append(tx_row)
+    fig = go.Figure()
 
-    fig = go.Figure(
-        data=go.Heatmap(
-            z=sim,
-            x=labels,
-            y=labels,
-            text=text_annot,
-            texttemplate="%{text}",
-            textfont={"family": "JetBrains Mono, monospace", "size": 12},
-            customdata=customdata,
-            colorscale=[
-                [0.0, "#fee2e2"],
-                [0.25, "#fef3c7"],
-                [0.50, "#dbeafe"],
-                [0.75, "#3b82f6"],
-                [1.0, "#1e3a8a"],
-            ],
-            zmin=0.0,
-            zmax=1.0,
-            colorbar={
-                "title": {"text": "Cosine<br>Sim.", "font": {"size": 11, "color": "#334155"}},
-                "tickvals": [0.0, 0.25, 0.5, 0.75, 1.0],
-                "tickfont": {"size": 11, "color": "#334155"},
-                "thickness": 14,
-                "len": 0.9,
-            },
-            hovertemplate=(
-                "<b>%{customdata[0]} ↔ %{customdata[1]}</b><br>"
-                "Cosine Similarity: <b>%{z:.4f}</b><br>"
-                "Semantic Drift (1−cos): <b>%{customdata[4]:.4f}</b><br>"
-                "<span style='color:#64748b'>%{customdata[2]}</span><br>"
-                "<span style='color:#64748b'>%{customdata[3]}</span>"
-                "<extra></extra>"
-            ),
-            xgap=2,
-            ygap=2,
+    # Concentric preservation/drift rings
+    theta_ring = np.linspace(0, 2 * np.pi, 100)
+    for r_val, lbl, col in [
+        (0.25, "Preserved Zone", "rgba(15, 118, 110, 0.22)"),
+        (0.55, "Moderate Drift", "rgba(180, 83, 9, 0.22)"),
+        (0.95, "Semantic Collapse", "rgba(194, 65, 12, 0.25)"),
+    ]:
+        fig.add_trace(
+            go.Scatter(
+                x=r_val * np.cos(theta_ring),
+                y=r_val * np.sin(theta_ring),
+                mode="lines",
+                line=dict(color=col, width=1.1, dash="dot"),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+        fig.add_annotation(
+            x=0,
+            y=r_val + 0.045,
+            text=lbl,
+            showarrow=False,
+            font=dict(size=9.5, family="JetBrains Mono, monospace", color="#78716C"),
+        )
+
+    # Trace 3: Faint reference unanchored spiral (always visible when anchored for visual proof!)
+    fig.add_trace(
+        go.Scatter(
+            x=[h["x"] for h in hops_un],
+            y=[h["y"] for h in hops_un],
+            mode="lines+markers",
+            name="Unanchored Baseline Path",
+            line=dict(color="rgba(194, 65, 12, 0.35)", width=1.6, dash="dash"),
+            marker=dict(size=6, color="rgba(194, 65, 12, 0.42)"),
+            text=[f"Unanchored Hop {h['hop']}: {h['text']}<br>Drift: {h['drift']:.3f}" for h in hops_un],
+            hovertemplate="%{text}<extra></extra>",
+            visible=True if anchored else "legendonly",
         )
     )
+
+    # Trace 4: Animated trajectory path (starts at full path for instant clarity, frames animate 0->5)
+    fig.add_trace(
+        go.Scatter(
+            x=[h["x"] for h in active_hops],
+            y=[h["y"] for h in active_hops],
+            mode="lines+markers+text",
+            name="Anchored Repair Path" if anchored else "Semantic Telephone Decay",
+            line=dict(color=line_color, width=3.0),
+            marker=dict(size=12, color=line_color, line=dict(width=2, color="#FFFFFF")),
+            text=[f"H{h['hop']}" for h in active_hops],
+            textposition="top center",
+            textfont=dict(family="JetBrains Mono, monospace", size=10.5, color="#18181B"),
+            customdata=[[h["direction"], h["text"], h["cosine_retention"], h["drift"], h["semantic_entropy_bits"]] for h in active_hops],
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                "%{customdata[1]}<br>"
+                "Retention: <b>%{customdata[2]:.3f}</b> · Drift: <b>%{customdata[3]:.3f}</b><br>"
+                "Entropy: %{customdata[4]:.2f} bits<extra></extra>"
+            ),
+        )
+    )
+
+    # Trace 5: Highlighted active hop marker
+    fig.add_trace(
+        go.Scatter(
+            x=[active_hops[-1]["x"]],
+            y=[active_hops[-1]["y"]],
+            mode="markers",
+            name="Active Hop Cursor",
+            marker=dict(size=20, color=line_color, opacity=0.28, line=dict(width=2.5, color=line_color)),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+
+    # Trace 6: Authentic Cultural Origin (0,0)
+    fig.add_trace(
+        go.Scatter(
+            x=[0],
+            y=[0],
+            mode="markers+text",
+            name="Authentic Meaning Origin",
+            text=["Origin"],
+            textposition="bottom center",
+            marker=dict(symbol="star", size=16, color="#0F766E", line=dict(width=1.5, color="#FFFFFF")),
+            textfont=dict(size=10.5, family="JetBrains Mono, monospace", color="#0F766E"),
+            hovertemplate=f"<b>Authentic Origin</b><br>{html.escape(concept_label)}<extra></extra>",
+        )
+    )
+
+    # Animation frames for Hops 0..5 (updating traces 4 and 5)
+    frames = []
+    for k in range(6):
+        sub = active_hops[: k + 1]
+        frames.append(
+            go.Frame(
+                name=str(k),
+                data=[
+                    go.Scatter(
+                        x=[h["x"] for h in sub],
+                        y=[h["y"] for h in sub],
+                        text=[f"H{h['hop']}" for h in sub],
+                        customdata=[[h["direction"], h["text"], h["cosine_retention"], h["drift"], h["semantic_entropy_bits"]] for h in sub],
+                    ),
+                    go.Scatter(
+                        x=[sub[-1]["x"]],
+                        y=[sub[-1]["y"]],
+                    ),
+                ],
+                traces=[4, 5],
+            )
+        )
+    fig.frames = frames
+
     fig.update_layout(
         height=440,
-        margin=dict(l=70, r=30, t=24, b=48),
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#ffffff",
-        font=dict(family="Inter, sans-serif", color="#0f172a"),
-        xaxis=dict(side="bottom", tickfont=dict(size=12, color="#0f172a")),
-        yaxis=dict(autorange="reversed", tickfont=dict(size=12, color="#0f172a")),
+        margin=dict(l=20, r=20, t=28, b=62),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family="Inter, sans-serif", color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=11)),
+        xaxis=dict(range=[-max_r, max_r], showgrid=False, zeroline=True, zerolinecolor="#E7E5E4", title="Semantic Phase X"),
+        yaxis=dict(range=[-max_r, max_r], showgrid=False, zeroline=True, zerolinecolor="#E7E5E4", title="Semantic Phase Y", scaleanchor="x", scaleratio=1),
+        updatemenus=[
+            dict(
+                type="buttons",
+                direction="left",
+                x=0.0,
+                y=-0.16,
+                showactive=False,
+                bgcolor="#FFFFFF",
+                bordercolor="#D6D3D1",
+                font=dict(family="JetBrains Mono, monospace", size=11, color="#18181B"),
+                buttons=[
+                    dict(
+                        label="▶ Play Hops 0→5",
+                        method="animate",
+                        args=[None, {"frame": {"duration": 650, "redraw": True}, "fromcurrent": False, "transition": {"duration": 300}}],
+                    ),
+                    dict(
+                        label="⏸ Pause",
+                        method="animate",
+                        args=[[None], {"frame": {"duration": 0, "redraw": False}, "mode": "immediate"}],
+                    ),
+                ],
+            )
+        ],
+        sliders=[
+            dict(
+                active=5,
+                x=0.29,
+                len=0.71,
+                y=-0.12,
+                pad=dict(t=10, b=0),
+                currentvalue=dict(prefix="Hop: ", font=dict(family="JetBrains Mono, monospace", size=11, color="#44403C")),
+                font=dict(family="JetBrains Mono, monospace", size=10, color="#78716C"),
+                steps=[
+                    dict(
+                        label=f"H{k}",
+                        method="animate",
+                        args=[[str(k)], {"frame": {"duration": 300, "redraw": True}, "mode": "immediate", "transition": {"duration": 200}}],
+                    )
+                    for k in range(6)
+                ],
+            )
+        ],
     )
     return fig
 
 
-def _build_pca_figure(
-    audit: dict,
-    model_key: str,
-    show_corpus_overlay: bool,
-    vectors: np.ndarray,
-    store: dict,
-) -> go.Figure:
-    evr = audit["pca_evr"]
-    pts = audit["pca_points"]
-    anchor = pts[0]
-
+def _build_entropy_decay_figure(hops_un: List[dict], hops_an: List[dict], anchored: bool) -> go.Figure:
+    xs = [h["hop"] for h in hops_un]
     fig = go.Figure()
 
-    # Optional faint background projection of the 41-word lexical benchmark
-    if show_corpus_overlay:
-        corpus = [e for e in store["corpus"][model_key] if not e.get("is_extended_baseline")]
-        c_vecs = np.vstack([np.asarray(e["vec_orig"], dtype=np.float64) for e in corpus])
-        pca = PCA(n_components=2, random_state=42)
-        pca.fit(vectors)
-        c_coords = pca.transform(c_vecs)
+    fig.add_trace(
+        go.Scatter(
+            x=xs,
+            y=[h["cosine_retention"] for h in hops_un],
+            mode="lines+markers",
+            name="Unanchored Retention",
+            line=dict(color="#C2410C", width=2.6, dash="dash" if anchored else "solid"),
+            marker=dict(size=8, color="#C2410C"),
+            hovertemplate="Hop %{x} (Unanchored)<br>Cosine Retention: <b>%{y:.3f}</b><extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=xs,
+            y=[h["cosine_retention"] for h in hops_an],
+            mode="lines+markers",
+            name="With Cultural Anchor",
+            line=dict(color="#0F766E", width=3.0 if anchored else 1.8),
+            marker=dict(size=9 if anchored else 6, color="#0F766E"),
+            fill="tonexty" if anchored else None,
+            fillcolor="rgba(15, 118, 110, 0.10)" if anchored else None,
+            hovertemplate="Hop %{x} (Anchored)<br>Cosine Retention: <b>%{y:.3f}</b><extra></extra>",
+        )
+    )
+
+    fig.update_layout(
+        height=230,
+        margin=dict(l=48, r=18, t=28, b=36),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family="Inter, sans-serif", color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10.5)),
+        xaxis=dict(title="Translation Hop", tickvals=xs, ticktext=[f"H{i}" for i in xs], gridcolor="#E7E5E4"),
+        yaxis=dict(title="Retention (cos)", range=[0, 1.08], gridcolor="#E7E5E4"),
+    )
+    return fig
+
+
+def _build_triangle_figure(concept: dict, m_data: dict) -> go.Figure:
+    """Clean 3-vertex Semantic Similarity Triangle (Original ↔ EN ↔ Back-Translation)."""
+    s_oe = float(m_data["sim_orig_en"])
+    s_ob = float(m_data["sim_orig_back"])
+    s_eb = float(m_data["sim_en_back"])
+
+    verts_x = [0.0, 1.0, 0.5, 0.0]
+    verts_y = [0.0, 0.0, 0.86, 0.0]
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=verts_x,
+            y=verts_y,
+            mode="lines",
+            fill="toself",
+            fillcolor="rgba(194, 65, 12, 0.06)",
+            line=dict(color="#44403C", width=2),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+    # Vertex markers
+    fig.add_trace(
+        go.Scatter(
+            x=[0.0, 1.0, 0.5],
+            y=[0.0, 0.0, 0.86],
+            mode="markers+text",
+            marker=dict(size=14, color=["#0F766E", "#C2410C", "#B45309"], line=dict(width=2, color="#FFFFFF")),
+            text=[
+                f"Native<br>{concept['romanized']}",
+                f"EN Pivot<br>'{concept['english_gloss'][:16]}'",
+                "Back-Trans.",
+            ],
+            textposition=["bottom left", "bottom right", "top center"],
+            textfont=dict(size=10.5, family="Inter, sans-serif", color="#18181B"),
+            hovertemplate="%{text}<extra></extra>",
+            showlegend=False,
+        )
+    )
+    # Edge similarity annotations
+    fig.add_annotation(x=0.5, y=-0.09, text=f"cos(Native ↔ EN) = {s_oe:.3f}", showarrow=False, font=dict(size=10, family="JetBrains Mono, monospace", color="#C2410C"))
+    fig.add_annotation(x=0.12, y=0.49, text=f"Orig ↔ Back<br>{s_ob:.3f}", showarrow=False, font=dict(size=9.5, family="JetBrains Mono, monospace", color="#B45309"))
+    fig.add_annotation(x=0.88, y=0.49, text=f"EN ↔ Back<br>{s_eb:.3f}", showarrow=False, font=dict(size=9.5, family="JetBrains Mono, monospace", color="#0F766E"))
+
+    fig.update_layout(
+        height=205,
+        margin=dict(l=30, r=30, t=28, b=26),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        xaxis=dict(visible=False, range=[-0.28, 1.28]),
+        yaxis=dict(visible=False, range=[-0.24, 1.16]),
+    )
+    return fig
+
+
+def _build_radar_figure(concept: dict, models_meta: dict) -> go.Figure:
+    axes = list(next(iter(concept["models"].values()))["radar"].keys())
+    fig = go.Figure()
+
+    for m_key, m_meta in models_meta.items():
+        vals = [concept["models"][m_key]["radar"][ax] for ax in axes]
+        col = m_meta["color"]
+        fig.add_trace(
+            go.Scatterpolar(
+                r=[*vals, vals[0]],
+                theta=[*axes, axes[0]],
+                fill="toself",
+                name=f"{m_meta['short_label']} ({concept['models'][m_key]['grade']})",
+                line=dict(color=col, width=2.2),
+                opacity=0.72 if "IndicBERT" in m_key else 0.58,
+                hovertemplate=f"<b>{m_meta['short_label']}</b><br>%{{theta}}: <b>%{{r:.1f}}/100</b><extra></extra>",
+            )
+        )
+
+    fig.update_layout(
+        height=390,
+        margin=dict(l=65, r=65, t=42, b=36),
+        paper_bgcolor="#FFFFFF",
+        font=dict(family="Inter, sans-serif", color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=-0.16, xanchor="center", x=0.5, font=dict(size=11)),
+        polar=dict(
+            bgcolor="#FAF9F6",
+            radialaxis=dict(visible=True, range=[0, 100], gridcolor="#E7E5E4", tickfont=dict(size=9.5)),
+            angularaxis=dict(gridcolor="#E7E5E4", tickfont=dict(size=11, color="#18181B")),
+        ),
+    )
+    return fig
+
+
+def _build_atlas_pca_fig(atlas: dict, model_key: str) -> go.Figure:
+    df = atlas["df"]
+    evr = atlas["evr"]
+    fig = go.Figure()
+
+    # Non-anchor cultural & control points
+    pts = df[~df["is_anchor"]]
+    cat_colors = {
+        "Kinship & Honorifics": "#C2410C",
+        "Philosophy": "#7C2D12",
+        "Everyday Idioms": "#B45309",
+        "Literal Controls": "#0F766E",
+    }
+    for cat, sub in pts.groupby("category"):
         fig.add_trace(
             go.Scatter(
-                x=c_coords[:, 0],
-                y=c_coords[:, 1],
-                mode="markers",
-                name="41-Word Lexical Corpus",
-                marker=dict(size=7, color="#94a3b8", opacity=0.45, line=dict(width=0.5, color="#ffffff")),
-                text=[f"{e['word']} ({e['language']})" for e in corpus],
-                customdata=[[e["macro_category"], e["distortion_score"]] for e in corpus],
+                x=sub["x"],
+                y=sub["y"],
+                mode="markers+text",
+                name=cat,
+                text=sub["language"] if cat == "Literal Controls" else [lbl.split(" (")[0] for lbl in sub["label"]],
+                textposition="top center",
+                textfont=dict(size=9.2, color="#44403C"),
+                marker=dict(size=10.5, color=cat_colors.get(cat, "#44403C"), line=dict(width=1.4, color="#FFFFFF")),
+                customdata=sub[["language", "native", "english_gloss", "drift", "angular_deg"]].values,
                 hovertemplate=(
-                    "<b>%{text}</b><br>"
-                    "Category: %{customdata[0]}<br>"
-                    "Corpus Drift: <b>%{customdata[1]:.3f}</b><extra></extra>"
+                    "<b>%{customdata[1]}</b> (%{customdata[0]})<br>"
+                    "Gloss: <i>%{customdata[2]}</i><br>"
+                    "Drift: <b>%{customdata[3]:.3f}</b> · θ = %{customdata[4]:.1f}°<extra></extra>"
                 ),
             )
         )
 
-    # Dashed drift lines connecting English source anchor to each Indic embedding
-    for p in pts[1:]:
-        fig.add_trace(
-            go.Scatter(
-                x=[anchor["x"], p["x"]],
-                y=[anchor["y"], p["y"]],
-                mode="lines",
-                line=dict(color="rgba(185, 28, 28, 0.42)", width=1.6, dash="dash"),
-                hoverinfo="skip",
-                showlegend=False,
-            )
-        )
-        mid_x = (anchor["x"] + p["x"]) / 2.0
-        mid_y = (anchor["y"] + p["y"]) / 2.0
-        fig.add_trace(
-            go.Scatter(
-                x=[mid_x],
-                y=[mid_y],
-                mode="text",
-                text=[f"Δ {p['drift']:.2f}"],
-                textfont=dict(family="JetBrains Mono, monospace", size=9.5, color="#991b1b"),
-                hoverinfo="skip",
-                showlegend=False,
-            )
-        )
-
-    # Indic sentence points
-    indic_pts = pts[1:]
-    lang_palette = {
-        "Kannada": "#0f766e",
-        "Hindi": "#c2410c",
-        "Tamil": "#7e22ce",
-        "Marathi": "#b45309",
-        "Telugu": "#0369a1",
-    }
-    colors = [lang_palette.get(p["language"], "#334155") for p in indic_pts]
-
+    # English category anchors
+    anc = df[df["is_anchor"]]
     fig.add_trace(
         go.Scatter(
-            x=[p["x"] for p in indic_pts],
-            y=[p["y"] for p in indic_pts],
+            x=anc["x"],
+            y=anc["y"],
             mode="markers+text",
-            name="Indic Embeddings",
-            text=[p["language"] for p in indic_pts],
-            textposition="top center",
-            textfont=dict(size=12, color="#0f172a", family="Inter, sans-serif"),
-            marker=dict(
-                size=14,
-                color=colors,
-                line=dict(width=2, color="#ffffff"),
-            ),
-            customdata=[[p["script"], p["sim_to_anchor"], p["drift"], p["text"][:60]] for p in indic_pts],
-            hovertemplate=(
-                "<b>%{text}</b> (%{customdata[0]} script)<br>"
-                "Cosine Sim vs. English: <b>%{customdata[1]:.4f}</b><br>"
-                "Semantic Drift (1−cos): <b>%{customdata[2]:.4f}</b><br>"
-                "<span style='color:#64748b'>%{customdata[3]}</span><extra></extra>"
-            ),
-        )
-    )
-
-    # English anchor point
-    fig.add_trace(
-        go.Scatter(
-            x=[anchor["x"]],
-            y=[anchor["y"]],
-            mode="markers+text",
-            name="English Source Anchor",
-            text=[anchor["language"]],
+            name="English Anchors",
+            text=[c.replace("EN Anchor · ", "EN: ") for c in anc["label"]],
             textposition="bottom center",
-            textfont=dict(size=12.5, color="#1e3a8a", family="Inter, sans-serif"),
-            marker=dict(
-                symbol="diamond",
-                size=17,
-                color="#1e3a8a",
-                line=dict(width=2, color="#ffffff"),
-            ),
-            customdata=[[anchor["text"][:70]]],
-            hovertemplate=(
-                "<b>%{text} (Source Anchor)</b><br>"
-                "<span style='color:#64748b'>%{customdata[0]}</span><extra></extra>"
-            ),
+            textfont=dict(size=10, family="JetBrains Mono, monospace", color="#18181B"),
+            marker=dict(symbol="diamond", size=14, color="#18181B", line=dict(width=2, color="#FAF9F6")),
+            hovertemplate="<b>%{text}</b><extra></extra>",
         )
     )
 
     fig.update_layout(
         height=470,
-        margin=dict(l=60, r=30, t=28, b=55),
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#f8fafc",
-        font=dict(family="Inter, sans-serif", color="#0f172a"),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-        xaxis=dict(
-            title=f"PC1 ({evr[0] * 100:.1f}% variance explained)",
-            gridcolor="#e2e8f0",
-            zerolinecolor="#cbd5e1",
-        ),
-        yaxis=dict(
-            title=f"PC2 ({evr[1] * 100:.1f}% variance explained)",
-            gridcolor="#e2e8f0",
-            zerolinecolor="#cbd5e1",
-        ),
+        margin=dict(l=55, r=25, t=30, b=52),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family="Inter, sans-serif", color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10.5)),
+        xaxis=dict(title=f"PC1 ({evr[0] * 100:.1f}% variance)", gridcolor="#E7E5E4", zerolinecolor="#D6D3D1"),
+        yaxis=dict(title=f"PC2 ({evr[1] * 100:.1f}% variance)", gridcolor="#E7E5E4", zerolinecolor="#D6D3D1"),
     )
     return fig
 
 
-def _build_category_bar_figure(cat_df: pd.DataFrame) -> go.Figure:
-    fig = go.Figure()
-    colors = {
-        "English-Centric": "#1e3a8a",
-        "Multilingual": "#0f766e",
-    }
-    for model_label in ["English-Centric", "Multilingual"]:
-        sub = cat_df[cat_df["Model"] == model_label]
-        fig.add_trace(
-            go.Bar(
-                name=model_label,
-                x=sub["Category"],
-                y=sub["Mean Drift"],
-                error_y=dict(type="data", array=sub["Std Dev"], visible=True, color="#475569", thickness=1.2),
-                marker_color=colors[model_label],
-                text=[f"{v:.2f}" for v in sub["Mean Drift"]],
-                textposition="outside",
-                textfont=dict(family="JetBrains Mono, monospace", size=11, color="#0f172a"),
-                customdata=sub[["Model ID", "Sample Size (n)", "Min Drift", "Max Drift"]].values,
-                hovertemplate=(
-                    "<b>%{x}</b> · %{customdata[0]}<br>"
-                    "Mean Drift (1−cos): <b>%{y:.4f}</b><br>"
-                    "Range: %{customdata[2]:.3f} – %{customdata[3]:.3f} (n=%{customdata[1]})"
-                    "<extra></extra>"
-                ),
-            )
-        )
-
-    fig.update_layout(
-        barmode="group",
-        height=400,
-        margin=dict(l=55, r=25, t=35, b=55),
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#f8fafc",
-        font=dict(family="Inter, sans-serif", color="#0f172a"),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-        yaxis=dict(title="Mean Semantic Drift (1 − Cosine Sim.)", range=[0, 1.12], gridcolor="#e2e8f0"),
-        xaxis=dict(title="Conceptual Category", gridcolor="#f8fafc"),
-    )
-    return fig
-
-
-def _build_fertility_figure(breakdown_df: pd.DataFrame) -> go.Figure:
+def _build_lang_cat_heatmap(df_mat: pd.DataFrame) -> go.Figure:
     fig = go.Figure(
-        data=go.Bar(
-            x=breakdown_df["Language"],
-            y=breakdown_df["Subword Fertility"],
-            marker_color=["#1e3a8a" if r == "Source Anchor" else "#b45309" for r in breakdown_df["Role"]],
-            text=[f"{v:.2f}×" for v in breakdown_df["Subword Fertility"]],
-            textposition="outside",
-            textfont=dict(family="JetBrains Mono, monospace", size=11, color="#0f172a"),
-            customdata=breakdown_df[["Script", "Est. Subwords"]].values,
-            hovertemplate=(
-                "<b>%{x}</b> (%{customdata[0]} script)<br>"
-                "Est. subwords / word: <b>%{y:.2f}×</b><br>"
-                "Est. total subwords: %{customdata[1]}<extra></extra>"
-            ),
+        data=go.Heatmap(
+            z=df_mat.values,
+            x=list(df_mat.columns),
+            y=list(df_mat.index),
+            text=[[f"{v:.2f}" if not np.isnan(v) else "—" for v in row] for row in df_mat.values],
+            texttemplate="%{text}",
+            textfont=dict(family="JetBrains Mono, monospace", size=12),
+            colorscale=[
+                [0.0, "#CCFBF1"],
+                [0.32, "#FEF3C7"],
+                [0.65, "#FDBA74"],
+                [1.0, "#C2410C"],
+            ],
+            zmin=0.05,
+            zmax=0.95,
+            colorbar=dict(title=dict(text="Mean<br>Drift", font=dict(size=11)), thickness=14),
+            hovertemplate="<b>%{y} · %{x}</b><br>Mean Triangle Drift: <b>%{z:.3f}</b><extra></extra>",
+            xgap=2,
+            ygap=2,
         )
     )
     fig.update_layout(
-        height=310,
-        margin=dict(l=50, r=20, t=28, b=42),
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#f8fafc",
-        font=dict(family="Inter, sans-serif", color="#0f172a"),
-        yaxis=dict(title="Est. Subwords / Word", range=[0, max(6.8, float(breakdown_df["Subword Fertility"].max()) * 1.2)], gridcolor="#e2e8f0"),
-        xaxis=dict(title=""),
+        height=400,
+        margin=dict(l=90, r=24, t=20, b=52),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FFFFFF",
+        font=dict(family="Inter, sans-serif", color="#18181B"),
+        yaxis=dict(autorange="reversed"),
     )
     return fig
 
 
 def main() -> None:
     try:
-        store = load_benchmark_store()
+        data = load_benchmarks()
     except Exception as exc:
-        st.error(f"Unable to load benchmark embeddings dataset: {exc}")
+        st.error(f"Could not load benchmark dataset: {exc}")
         st.stop()
 
-    encoder_status = get_live_encoder_status()
-    presets = store["presets"]
-    model_keys = list(store["models"].keys())
-    model_labels = {k: store["models"][k]["label"] for k in model_keys}
+    concepts = data["concepts"]
+    models_meta = data["models"]
+    model_keys = list(models_meta.keys())
+    summary = data["summary_metrics"]
 
-    # ── Hero Header (Immediate first-paint, zero blank state) ────────────────
-    status_badge_text = "Cached Benchmark Mode · Zero API Key Required"
-    if encoder_status["has_hf_token"]:
-        status_badge_text = "Cached Benchmark Mode · Live API Key Detected"
-
+    # ── Editorial Masthead & Author's Note (Immediate Load, No Blank State) ──
     st.markdown(
         f"""
-<div class="hero-wrap">
-  <div class="hero-top-row">
-    <span class="eyebrow">Undergraduate AI / NLP Research Tool</span>
-    <span class="mode-pill">● {html.escape(status_badge_text)}</span>
+<div class="masthead">
+  <div class="meta-ribbon">
+    <span>Cultural Blind Spots · Interactive NLP Monograph</span>
+    <span class="status-dot">● Public Precomputed Lab · Zero API Key Required · &lt;2s Boot</span>
   </div>
-  <h1 class="hero-title">Cross-Lingual Semantic Drift Auditor</h1>
-  <p class="hero-subtitle">
-    Quantifying how English-centric and multilingual sentence embedding models compress, distort,
-    or preserve culturally rooted Indian idioms and philosophical concepts across <b>Kannada, Hindi,
-    Tamil, Marathi, Telugu</b>, and a <b>41-word empirical corpus</b> using cosine similarity geometry.
+  <h1>When Language Loses Its Home</h1>
+  <p class="masthead-deck">
+    An interactive audit of cross-lingual semantic drift, multi-hop translation decay,
+    and tokenization bias across <b>9 Indian languages</b> — built to show what English-centric
+    embeddings erase, and how a single sentence of cultural context can bring it back.
   </p>
+  <div class="author-note">
+    <strong>Author’s Note:</strong> When a model reduces Kannada <i>abhimana</i> (quiet protective affection)
+    to “pride,” or Tamil <i>paavam</i> (tender empathy) to “sin,” it does more than misclassify a token.
+    It flattens the kinship, ethics, and humor through which hundreds of millions of people understand love
+    and duty. This lab preserves our baseline finding of <b>{summary['baseline_mean_drift']:.4f} mean distortion</b>
+    under <code>all-MiniLM-L6-v2</code> and demonstrates a lightweight, human-centered mitigation.
+    <div class="author-sig">— Somesh Santosh Hadimani · Independent Undergraduate NLP Research · Karnataka, India</div>
+  </div>
 </div>
 """,
         unsafe_allow_html=True,
     )
 
-    # ── Hero Controls Bar ────────────────────────────────────────────────────
-    ctrl_col1, ctrl_col2, ctrl_col3 = st.columns([1.25, 1.85, 1.45])
-    with ctrl_col1:
-        audit_mode = st.radio(
-            "Audit Mode",
-            options=["Quick Demo Presets", "Live Custom Audit"],
-            horizontal=True,
-        )
-    with ctrl_col2:
-        preset_options = [p["id"] for p in presets]
-        preset_lookup: Dict[str, dict] = {p["id"]: p for p in presets}
-        selected_preset_id = st.selectbox(
-            "Quick Demo Presets (5 Indian Idioms vs. English)",
-            options=preset_options,
-            format_func=lambda pid: preset_lookup[pid]["short_label"],
-            index=0,
-            disabled=(audit_mode != "Quick Demo Presets"),
-            help="Select any precomputed cultural idiom benchmark for instant zero-latency analysis.",
-        )
-    with ctrl_col3:
-        selected_model = st.selectbox(
-            "Embedding Encoder Model",
-            options=model_keys,
-            format_func=lambda k: model_labels[k],
-            index=0,
-            help="Compare English-centric all-MiniLM-L6-v2 against multilingual MiniLM-L12-v2.",
-        )
-
-    active_preset = preset_lookup[selected_preset_id]
-    runtime_caption = "Running in Cached Benchmark Mode — precomputed 64-D unit vectors (no API key or GPU required)."
-
-    # ── Resolve Active Audit Inputs ──────────────────────────────────────────
-    if audit_mode == "Quick Demo Presets":
-        languages = list(active_preset["languages"])
-        texts = [active_preset["sentences"][lang]["text"] for lang in languages]
-        romanized = [active_preset["sentences"][lang]["romanized"] for lang in languages]
-        glosses = [active_preset["sentences"][lang]["gloss"] for lang in languages]
-        vectors = np.asarray(active_preset["embeddings"][selected_model], dtype=np.float64)
-        audit_title = active_preset["title"]
-        macro_category = active_preset["macro_category"]
-        used_fallback = True
-    else:
-        default_langs = ["English", "Kannada", "Hindi", "Tamil", "Marathi", "Telugu"]
-        if "custom_inputs" not in st.session_state:
-            st.session_state["custom_inputs"] = {
-                lang: active_preset["sentences"][lang]["text"] for lang in default_langs
-            }
-
-        languages = default_langs
-        texts = [
-            st.session_state["custom_inputs"].get(lang, active_preset["sentences"][lang]["text"])
-            for lang in languages
-        ]
-        romanized = ["Custom input" if i > 0 else "English anchor" for i in range(len(languages))]
-        glosses = ["User-entered parallel sentence" for _ in languages]
-        vectors, used_fallback, runtime_caption = embed_custom_sentences(
-            texts=texts,
-            languages=languages,
-            model_key=selected_model,
-        )
-        audit_title = "Live Custom Cross-Lingual Audit"
-        macro_category = "Custom Input"
-
-    st.caption(f"ℹ️ {runtime_caption}")
-
-    # ── Compute Cached Metrics ───────────────────────────────────────────────
-    audit = compute_audit_metrics(
-        labels=tuple(languages),
-        texts=tuple(texts),
-        romanized=tuple(romanized),
-        glosses=tuple(glosses),
-        vectors_list=tuple(tuple(float(v) for v in row) for row in vectors),
-        model_key=selected_model,
-        preset_title=audit_title,
-        macro_category=macro_category,
-        anchor_index=0,
-    )
-
-    # ── 3-Card KPI Summary Row ───────────────────────────────────────────────
-    _render_kpi_cards(audit)
-
-    # ── 3 Clean Research Tabs ────────────────────────────────────────────────
-    tab1, tab2, tab3 = st.tabs(["Drift Auditor", "Vector Space Geometry", "Methodology & Export"])
+    tab1, tab2, tab3, tab4 = st.tabs([
+        "1 · Semantic Telephone & Triangle Lab",
+        "2 · Live Tokenization Tax X-Ray",
+        "3 · Cross-Lingual Atlas & 2025–2026 Context",
+        "4 · Formal Math, Transparency & Export",
+    ])
 
     # ═════════════════════════════════════════════════════════════════════════
-    # TAB 1: DRIFT AUDITOR
+    # TAB 1 — MULTI-HOP "SEMANTIC TELEPHONE" SIMULATOR & TRIANGLE LAB
     # ═════════════════════════════════════════════════════════════════════════
     with tab1:
-        if audit_mode == "Quick Demo Presets":
-            st.markdown(
-                f"""
-<div class="paper-card">
-  <div class="paper-card-header">
-    <span class="paper-phrase">{html.escape(active_preset["source_phrase"])}</span>
-    <span class="cat-chip">{html.escape(active_preset["focus_language"])} · {html.escape(active_preset["macro_category"])}</span>
+        concept_map: Dict[str, dict] = {c["id"]: c for c in concepts}
+        c_col1, c_col2, c_col3 = st.columns([1.85, 1.45, 1.25])
+        with c_col1:
+            sel_concept_id = st.selectbox(
+                "Cultural Concept (9 Indian Languages)",
+                options=list(concept_map.keys()),
+                format_func=lambda cid: f"{concept_map[cid]['language']} · {concept_map[cid]['romanized']} ({concept_map[cid]['native']}) — {concept_map[cid]['category']}",
+                index=0,
+            )
+        with c_col2:
+            sel_model = st.selectbox(
+                "Embedding Encoder Architecture",
+                options=model_keys,
+                format_func=lambda k: f"{models_meta[k]['short_label']} ({models_meta[k]['family']})",
+                index=0,
+            )
+        with c_col3:
+            st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
+            inject_anchor = st.toggle(
+                "Inject Cultural Context Anchor",
+                value=False,
+                help="Prepends a 1-sentence socio-cultural gloss across all 5 translation hops to snap the drifting vector back toward its authentic meaning.",
+            )
+
+        concept = concept_map[sel_concept_id]
+        m_data = concept["models"][sel_model]
+        hops_un = m_data["hops_unanchored"]
+        hops_an = m_data["hops_anchored"]
+        active_hops = hops_an if inject_anchor else hops_un
+
+        # Top 4 KPI Cards
+        st.markdown(
+            f"""
+<div class="kpi-grid-4">
+  <div class="kpi-box drift">
+    <div class="kpi-eyebrow">Baseline Mean Drift</div>
+    <div class="kpi-num drift-txt">{summary['baseline_mean_drift']:.4f}</div>
+    <div class="kpi-sub">Active concept ({html.escape(models_meta[sel_model]['short_label'])}): <b>{m_data['triangle_drift']:.3f}</b></div>
   </div>
-  <div class="paper-gloss">
-    <b>Transliteration:</b> <i>{html.escape(active_preset["romanized"])}</i> &nbsp;|&nbsp;
-    <b>Literal gloss:</b> “{html.escape(active_preset["literal_gloss"])}”
+  <div class="kpi-box amber">
+    <div class="kpi-eyebrow">Angular Meaning Shift (θ)</div>
+    <div class="kpi-num">{m_data['angular_shift_deg']:.1f}°</div>
+    <div class="kpi-sub">arccos(sim<sub>orig,en</sub>) · 90° = orthogonal</div>
   </div>
-  <p class="paper-context">{html.escape(active_preset["cultural_context"])}</p>
+  <div class="kpi-box">
+    <div class="kpi-eyebrow">Mean Tokenization Tax</div>
+    <div class="kpi-num">{summary['mean_tokenization_tax']:.2f}×</div>
+    <div class="kpi-sub">Active {html.escape(concept['language'])} ratio: <b>{m_data['fertility_ratio']:.2f}×</b> vs. EN</div>
+  </div>
+  <div class="kpi-box preserve">
+    <div class="kpi-eyebrow">Anchor Repair Gain</div>
+    <div class="kpi-num preserve-txt">+{m_data['anchor_repair_gain_pct']:.1f}%</div>
+    <div class="kpi-sub">Drift cut at Hop 5 with 1-sentence gloss</div>
+  </div>
 </div>
 """,
-                unsafe_allow_html=True,
-            )
-        else:
-            st.markdown('<div class="section-title">Live Custom Audit Input</div>', unsafe_allow_html=True)
-            st.markdown(
-                '<div class="section-caption">Edit any sentence below and click <b>Run Custom Audit</b>. '
-                'If no HuggingFace API key is configured or the endpoint is rate-limited, the auditor falls back '
-                'automatically to Cached Benchmark Mode with zero errors.</div>',
-                unsafe_allow_html=True,
-            )
-            with st.form("live_custom_audit_form"):
-                c_left, c_right = st.columns(2)
-                updated_inputs: Dict[str, str] = {}
-                for idx, lang in enumerate(languages):
-                    target_col = c_left if idx % 2 == 0 else c_right
-                    with target_col:
-                        label_txt = f"{lang} (Source Anchor)" if idx == 0 else lang
-                        updated_inputs[lang] = st.text_input(
-                            label_txt,
-                            value=st.session_state["custom_inputs"].get(lang, ""),
-                            key=f"custom_input_{lang}",
-                        )
-                submitted = st.form_submit_button("Run Custom Audit", type="primary")
-                if submitted:
-                    cleaned = {
-                        lang: (val.strip() if val.strip() else active_preset["sentences"][lang]["text"])
-                        for lang, val in updated_inputs.items()
-                    }
-                    st.session_state["custom_inputs"] = cleaned
-                    st.rerun()
-
-        st.markdown('<div class="section-title">Cross-Lingual Cosine Similarity Matrix (N×N)</div>', unsafe_allow_html=True)
-        st.markdown(
-            f'<div class="section-caption">Pairwise cosine similarity under <code>{html.escape(store["models"][selected_model]["id"])}</code>. '
-            'Hover any cell to inspect both native sentences and Semantic Drift (1 − cos).</div>',
             unsafe_allow_html=True,
         )
-        heatmap_fig = _build_heatmap_figure(audit, languages, texts)
-        st.plotly_chart(heatmap_fig, **_full_width_kwargs(st.plotly_chart), config={"displayModeBar": False})
 
-        st.markdown('<div class="section-title">Sentence-Level Drift Breakdown</div>', unsafe_allow_html=True)
-        df_disp = audit["breakdown_df"][
-            [
-                "Language",
-                "Role",
-                "Text",
-                "Script",
-                "Cosine Similarity",
-                "Semantic Drift (1 - cos)",
-                "Subword Fertility",
-                "Severity",
-            ]
-        ].copy()
-        st.dataframe(
-            df_disp,
-            hide_index=True,
-            column_config={
-                "Cosine Similarity": st.column_config.NumberColumn(format="%.4f"),
-                "Semantic Drift (1 - cos)": st.column_config.ProgressColumn(
-                    "Semantic Drift (1 − cos)",
-                    min_value=0.0,
-                    max_value=1.0,
-                    format="%.4f",
-                ),
-                "Subword Fertility": st.column_config.NumberColumn(
-                    "Subwords / Word",
-                    format="%.2f×",
-                    help="Estimated tokenizer fragmentation ratio for this Unicode script.",
-                ),
-            },
-            **_full_width_kwargs(st.dataframe),
+        # Active Concept Editorial Card
+        anchor_html = (
+            f'<div class="anchor-banner"><b>✓ Cultural Anchor ACTIVE:</b> {html.escape(concept["anchor"])}</div>'
+            if inject_anchor
+            else '<div class="kpi-sub" style="margin-top:0.55rem;"><i>Tip: Flip <b>“Inject Cultural Context Anchor”</b> above to watch the decaying 5-hop trajectory snap back toward its true cultural centroid.</i></div>'
+        )
+        st.markdown(
+            f"""
+<div class="concept-card">
+  <div class="concept-top">
+    <div>
+      <span class="concept-native">{html.escape(concept['native'])}</span>
+      <span class="concept-roman">{html.escape(concept['romanized'])}</span>
+    </div>
+    <span class="tag-pill">{html.escape(concept['language'])} · {html.escape(concept['category'])} · EN Gloss: “{html.escape(concept['english_gloss'])}”</span>
+  </div>
+  <p style="font-size:0.91rem;line-height:1.58;color:#44403C;margin:0.2rem 0 0 0;">{html.escape(concept['human_meaning'])}</p>
+  {anchor_html}
+</div>
+""",
+            unsafe_allow_html=True,
         )
 
-        # Collapsible full 41-word lexical benchmark explorer
-        with st.expander("Explore Full 41-Word Empirical Lexical Corpus (9 Indian Languages + Controls)"):
-            corpus_df = get_corpus_dataframe(selected_model, include_extended=False)
-            f1, f2 = st.columns(2)
-            with f1:
-                lang_opts = sorted(corpus_df["Language"].unique().tolist())
-                sel_langs = st.multiselect("Filter Language", lang_opts, default=lang_opts)
-            with f2:
-                cat_opts = sorted(corpus_df["Macro Category"].unique().tolist())
-                sel_cats = st.multiselect("Filter Macro Category", cat_opts, default=cat_opts)
-
-            filtered_corpus = corpus_df[
-                corpus_df["Language"].isin(sel_langs) & corpus_df["Macro Category"].isin(sel_cats)
-            ]
-            st.caption(f"Showing {len(filtered_corpus)} of {len(corpus_df)} empirically audited terms.")
-            st.dataframe(
-                filtered_corpus[
-                    [
-                        "Word / Concept",
-                        "Language",
-                        "Macro Category",
-                        "English Translation",
-                        "Orig ↔ EN",
-                        "Orig ↔ Back",
-                        "Semantic Drift",
-                        "Severity",
-                    ]
-                ],
-                hide_index=True,
-                column_config={
-                    "Orig ↔ EN": st.column_config.NumberColumn(format="%.4f"),
-                    "Orig ↔ Back": st.column_config.NumberColumn(format="%.4f"),
-                    "Semantic Drift": st.column_config.NumberColumn(format="%.4f"),
-                },
-                **_full_width_kwargs(st.dataframe),
+        # Animator + Decay Curve & 3-Vertex Triangle
+        col_anim, col_side = st.columns([1.42, 1.0])
+        with col_anim:
+            st.markdown('<div class="sec-h">5-Hop “Semantic Telephone” Decay Animator</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="sec-sub">Press <b>▶ Play Hops 0→5</b> or drag the slider to watch meaning spiral across '
+                '<i>Native → English → Native</i> round-trips.</div>',
+                unsafe_allow_html=True,
             )
+            tel_fig = _build_telephone_animator(hops_un, hops_an, inject_anchor, f"{concept['romanized']} ({concept['language']})")
+            st.plotly_chart(tel_fig, **_fw(st.plotly_chart), config={"displayModeBar": False})
+
+        with col_side:
+            st.markdown('<div class="sec-h">Entropy Retention Curve</div>', unsafe_allow_html=True)
+            st.plotly_chart(_build_entropy_decay_figure(hops_un, hops_an, inject_anchor), **_fw(st.plotly_chart), config={"displayModeBar": False})
+            st.markdown('<div class="sec-h" style="margin-top:0.2rem;">3-Vertex Semantic Triangle</div>', unsafe_allow_html=True)
+            st.plotly_chart(_build_triangle_figure(concept, m_data), **_fw(st.plotly_chart), config={"displayModeBar": False})
+
+        # Hop-by-Hop Live Translated Text Strip
+        hop_cards_html = []
+        for h in active_hops:
+            cls = "anchored" if inject_anchor else ""
+            hop_cards_html.append(
+                f'<div class="hop-card {cls}">'
+                f'<div class="hop-idx">Hop {h["hop"]}</div>'
+                f'<div class="hop-text">{html.escape(h["text"])}</div>'
+                f'<div class="hop-metric {cls}">Ret: {h["cosine_retention"]:.2f} · H={h["semantic_entropy_bits"]:.2f}b</div>'
+                f'</div>'
+            )
+        st.markdown(f'<div class="hop-strip">{"".join(hop_cards_html)}</div>', unsafe_allow_html=True)
+
+        # 5-Axis Cultural Fidelity Radar & Preservation Grades
+        st.markdown('<div class="sec-h">5-Axis Cultural Fidelity Radar & Preservation Grades</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sec-sub">Side-by-side audit of <b>all-MiniLM-L6-v2</b>, <b>paraphrase-multilingual-MiniLM-L12-v2</b>, '
+            'and <b>IndicBERTv2 / LaBSE</b> across five human-centered dimensions.</div>',
+            unsafe_allow_html=True,
+        )
+        st.plotly_chart(_build_radar_figure(concept, models_meta), **_fw(st.plotly_chart), config={"displayModeBar": False})
+
+        grade_cards = []
+        for mk, mm in models_meta.items():
+            md = concept["models"][mk]
+            grade_cards.append(
+                f'<div class="grade-card" style="border-left:4px solid {mm["color"]};">'
+                f'<div><div style="font-size:0.84rem;font-weight:700;color:#18181B;">{html.escape(mm["short_label"])}</div>'
+                f'<div style="font-size:0.75rem;color:#78716C;">{html.escape(mm["params"])}</div>'
+                f'<div style="font-size:0.76rem;color:#44403C;margin-top:0.2rem;">Composite Score: <b>{md["radar_mean"]:.1f}/100</b></div></div>'
+                f'<div class="grade-letter" style="color:{mm["color"]};">{html.escape(md["grade"])}</div>'
+                f'</div>'
+            )
+        st.markdown(f'<div class="grade-row">{"".join(grade_cards)}</div>', unsafe_allow_html=True)
 
     # ═════════════════════════════════════════════════════════════════════════
-    # TAB 2: VECTOR SPACE GEOMETRY
+    # TAB 2 — LIVE "TOKENIZATION TAX" X-RAY
     # ═════════════════════════════════════════════════════════════════════════
     with tab2:
-        st.markdown('<div class="section-title">2D PCA Projection of Embedding Space</div>', unsafe_allow_html=True)
+        st.markdown('<div class="sec-h">Subword “Tokenization Tax” X-Ray</div>', unsafe_allow_html=True)
         st.markdown(
-            '<div class="section-caption">Principal Component Analysis (<code>scikit-learn</code>) projecting 64-D '
-            'unit-normalized vectors to 2D. Dashed red vectors connect the English source anchor directly to each '
-            'Indic translation embedding, visualizing geometric semantic drift (Δ = 1 − cos).</div>',
-            unsafe_allow_html=True,
-        )
-        overlay_corpus = st.checkbox(
-            "Overlay 41-word lexical benchmark corpus in background",
-            value=False,
-        )
-        pca_fig = _build_pca_figure(audit, selected_model, overlay_corpus, vectors, store)
-        st.plotly_chart(pca_fig, **_full_width_kwargs(st.plotly_chart), config={"displayModeBar": False})
-
-        total_evr = sum(audit["pca_evr"]) * 100.0
-        st.markdown(
-            f'<div class="callout-note"><b>Projection Fidelity:</b> The first two principal components preserve '
-            f'<b>{total_evr:.1f}%</b> of total variance across the active {len(languages)}-sentence embedding subspace '
-            f'(PC1: <b>{audit["pca_evr"][0] * 100:.1f}%</b>, PC2: <b>{audit["pca_evr"][1] * 100:.1f}%</b>). '
-            f'Notice how Indo-Aryan Devanagari languages (Hindi, Marathi) and Dravidian languages (Kannada, Tamil, Telugu) '
-            f'cluster closer to one another than to the English anchor under the monolingual encoder.</div>',
+            '<div class="sec-sub">English-centric WordPiece vocabularies assign single whole-word tokens to English, '
+            'while shattering Indic <i>aksharas</i> and vowel <i>matras</i> into costly continuation fragments — '
+            'raising API compute cost and eroding semantic composition before attention even begins.</div>',
             unsafe_allow_html=True,
         )
 
-        st.markdown('<div class="section-title">Category Drift Comparison Across Architectures</div>', unsafe_allow_html=True)
-        st.markdown(
-            '<div class="section-caption">Mean Semantic Drift (1 − cos) with ±1 SD error bars comparing '
-            '<b>Literal Phrases</b> (control baselines), <b>Cultural Idioms</b>, and <b>Philosophical Terms</b> '
-            'across both MiniLM encoders.</div>',
-            unsafe_allow_html=True,
+        # Quick Concept Picker for Instant Demo
+        xray_cid = st.selectbox(
+            "Load a Benchmark Concept into X-Ray",
+            options=list(concept_map.keys()),
+            format_func=lambda cid: f"{concept_map[cid]['language']} · {concept_map[cid]['romanized']} ({concept_map[cid]['native']})",
+            index=0,
+            key="xray_preset_select",
         )
-        cat_df = get_category_drift_comparison()
-        cat_fig = _build_category_bar_figure(cat_df)
-        st.plotly_chart(cat_fig, **_full_width_kwargs(st.plotly_chart), config={"displayModeBar": False})
-
-        en_philo = float(cat_df[(cat_df["Category"] == "Philosophical Terms") & (cat_df["Model"] == "English-Centric")]["Mean Drift"].iloc[0])
-        ml_philo = float(cat_df[(cat_df["Category"] == "Philosophical Terms") & (cat_df["Model"] == "Multilingual")]["Mean Drift"].iloc[0])
-        en_lit = float(cat_df[(cat_df["Category"] == "Literal Phrases") & (cat_df["Model"] == "English-Centric")]["Mean Drift"].iloc[0])
-        reduction_pct = ((en_philo - ml_philo) / max(en_philo, 1e-6)) * 100.0
-
-        st.markdown(
-            f'<div class="callout-note"><b>Key Empirical Finding:</b> Under the English-centric encoder, '
-            f'<i>Philosophical Terms</i> exhibit a mean drift of <b>{en_philo:.3f}</b> versus <b>{en_lit:.3f}</b> for '
-            f'concrete <i>Literal Phrases</i>. Switching to <code>paraphrase-multilingual-MiniLM-L12-v2</code> '
-            f'reduces philosophical term drift by <b>{reduction_pct:.1f}%</b> (down to <b>{ml_philo:.3f}</b>) — '
-            f'confirming that semantic collapse is strongly shaped by encoder architecture and training corpora.</div>',
-            unsafe_allow_html=True,
-        )
-
-        st.markdown('<div class="section-title">Estimated Tokenization Fertility by Script</div>', unsafe_allow_html=True)
-        st.markdown(
-            '<div class="section-caption">Approximate subword tokens generated per whitespace word under '
-            f'<code>{html.escape(selected_model)}</code>. Higher fertility fragments semantic meaning before attention layers even run.</div>',
-            unsafe_allow_html=True,
-        )
-        fert_fig = _build_fertility_figure(audit["breakdown_df"])
-        st.plotly_chart(fert_fig, **_full_width_kwargs(st.plotly_chart), config={"displayModeBar": False})
-
-    # ═════════════════════════════════════════════════════════════════════════
-    # TAB 3: METHODOLOGY & EXPORT
-    # ═════════════════════════════════════════════════════════════════════════
-    with tab3:
-        st.markdown('<div class="section-title">Mathematical Formulation</div>', unsafe_allow_html=True)
-        st.markdown(
-            '<div class="section-caption">Formal definitions applied identically across all presets, '
-            'custom audits, and benchmark corpus records.</div>',
-            unsafe_allow_html=True,
-        )
-
-        m1, m2, m3 = st.columns(3)
-        with m1:
-            st.markdown("**1. Cosine Similarity**")
-            st.latex(r"\cos(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u} \cdot \mathbf{v}}{\|\mathbf{u}\|_2 \, \|\mathbf{v}\|_2}")
-            st.caption("Measures angular alignment between L2-normalized text vectors in [-1, 1]; 1.0 indicates identical direction.")
-        with m2:
-            st.markdown("**2. Semantic Drift Score**")
-            st.latex(r"D(\mathbf{u}, \mathbf{v}) = 1 - \cos(\mathbf{u}, \mathbf{v})")
-            st.caption("Linear angular divergence metric. For the 41-word corpus, D = 1 − mean(cos(orig, EN), cos(orig, back-trans)).")
-        with m3:
-            st.markdown("**3. Centroid Variance**")
-            st.latex(r"\sigma_c^2 = \frac{1}{N} \sum_{i=1}^{N} \|\mathbf{v}_i - \boldsymbol{\mu}\|_2^2, \quad \boldsymbol{\mu} = \frac{1}{N}\sum_{i=1}^{N}\mathbf{v}_i")
-            st.caption("Measures overall cross-lingual dispersion around the sentence set centroid; lower values imply tighter alignment.")
+        xc = concept_map[xray_cid]
+        en_pills = _render_token_pills(xc["tokens_english"], lambda _: "tok-en")
+        wp_pills = _render_token_pills(xc["tokens_wordpiece_native"], lambda t: "tok-frag" if t.startswith("##") else "")
+        sp_pills = _render_token_pills(xc["tokens_indic_spm"], lambda _: "tok-spm")
+        m_base = xc["models"]["all-MiniLM-L6-v2"]
 
         st.markdown(
             f"""
-<div class="metric-strip">
-  <div class="metric-mini">
-    <div class="metric-mini-label">Active Centroid Variance (σ²c)</div>
-    <div class="metric-mini-val">{audit["centroid_variance"]:.4f}</div>
+<div class="token-box">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
+    <b style="font-size:0.86rem;">English Gloss Tokenization — “{html.escape(xc['english_gloss'])}”</b>
+    <span class="tag-pill">{len(xc['tokens_english'])} tokens · {len(xc['english_gloss'].encode('utf-8'))} UTF-8 bytes</span>
   </div>
-  <div class="metric-mini">
-    <div class="metric-mini-label">PCA 2D Explained Variance</div>
-    <div class="metric-mini-val">{sum(audit["pca_evr"]) * 100:.1f}%</div>
+  {en_pills}
+</div>
+<div class="token-box">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
+    <b style="font-size:0.86rem;">Native {html.escape(xc['language'])} · English-Centric WordPiece ({html.escape(xc['native'])})</b>
+    <span class="tag-pill" style="color:#9A3412;border-color:#FDBA74;background:#FFF7ED;">{m_base['fertility_ratio']:.2f}× Token Tax · {m_base['byte_inflation']:.2f}× UTF-8 Byte Ratio</span>
   </div>
-  <div class="metric-mini">
-    <div class="metric-mini-label">Active Embedding Dimension</div>
-    <div class="metric-mini-val">{vectors.shape[1]}-D unit</div>
+  {wp_pills}
+</div>
+<div class="token-box">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
+    <b style="font-size:0.86rem;">Native {html.escape(xc['language'])} · Indic-Aligned SentencePiece (IndicBERTv2 / LaBSE)</b>
+    <span class="tag-pill" style="color:#1E3A8A;border-color:#BFDBFE;background:#EFF6FF;">{xc['models']['IndicBERTv2 / LaBSE']['fertility_ratio']:.2f}× Fertility (Compact)</span>
   </div>
+  {sp_pills}
 </div>
 """,
             unsafe_allow_html=True,
         )
 
-        st.markdown('<div class="section-title">Severity Thresholds</div>', unsafe_allow_html=True)
-        sev_table = pd.DataFrame([
-            {"Drift Range (1 − cos)": "< 0.15", "Severity": "LOW", "Interpretation": "Cross-lingual meaning closely aligned; minimal cultural flattening."},
-            {"Drift Range (1 − cos)": "0.15 – 0.30", "Severity": "MEDIUM", "Interpretation": "Moderate semantic shift; secondary nuances begin to attenuate."},
-            {"Drift Range (1 − cos)": "0.30 – 0.50", "Severity": "HIGH", "Interpretation": "Substantial cultural information loss across vector space."},
-            {"Drift Range (1 − cos)": "≥ 0.50", "Severity": "CRITICAL", "Interpretation": "Severe blind spot; English-centric representation dominates meaning."},
-        ])
-        st.dataframe(sev_table, hide_index=True, **_full_width_kwargs(st.dataframe))
+        # Live Custom Sentence Analyzer (Offline, <20ms)
+        st.markdown('<div class="sec-h" style="margin-top:1.1rem;">Live Custom Sentence Analyzer (Offline · Zero API Key)</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sec-sub">Type <b>any</b> English and Indian-language sentence below (Kannada, Hindi, Tamil, Telugu, '
+            'Marathi, Bengali, Malayalam, Gujarati, or Punjabi) for an instant subword fertility and drift-risk diagnostic.</div>',
+            unsafe_allow_html=True,
+        )
 
-        st.markdown('<div class="section-title">Tokenization Bias & Limitations</div>', unsafe_allow_html=True)
+        t_col1, t_col2 = st.columns(2)
+        with t_col1:
+            custom_en = st.text_input(
+                "English Translation / Gloss",
+                value="My hometown holds our family memories across generations.",
+                key="live_en_input",
+            )
+        with t_col2:
+            custom_in = st.text_input(
+                "Native Indian-Language Sentence",
+                value="ನಮ್ಮ ಊರು ನಮ್ಮ ಕುಟುಂಬದ ತಲೆಮಾರುಗಳ ನೆನಪುಗಳನ್ನು ಉಳಿಸಿಕೊಂಡಿದೆ.",
+                key="live_in_input",
+            )
+
+        diag = analyze_custom_tokenization(custom_en, custom_in)
+        st.markdown(
+            f"""
+<div class="kpi-grid-4">
+  <div class="kpi-box">
+    <div class="kpi-eyebrow">Detected Indic Script</div>
+    <div class="kpi-num" style="font-size:1.55rem;">{html.escape(diag['in_script'])}</div>
+    <div class="kpi-sub">{diag['in_words']} words · {diag['in_bytes']} UTF-8 bytes</div>
+  </div>
+  <div class="kpi-box drift">
+    <div class="kpi-eyebrow">Token Fertility Tax</div>
+    <div class="kpi-num drift-txt">{diag['tax_ratio']:.2f}×</div>
+    <div class="kpi-sub">Indic {diag['fertility_in']:.2f} tok/word vs. EN {diag['fertility_en']:.2f}</div>
+  </div>
+  <div class="kpi-box amber">
+    <div class="kpi-eyebrow">UTF-8 Byte Inflation</div>
+    <div class="kpi-num">{diag['byte_ratio']:.2f}×</div>
+    <div class="kpi-sub">{diag['in_bytes']} bytes vs. {diag['en_bytes']} bytes (EN)</div>
+  </div>
+  <div class="kpi-box" style="border-top-color:{diag['risk_color']};">
+    <div class="kpi-eyebrow">Predicted Drift Risk</div>
+    <div class="kpi-num" style="color:{diag['risk_color']};">{diag['drift_risk']:.2f} <span style="font-size:0.95rem;font-family:'JetBrains Mono',monospace;">{diag['risk_label']}</span></div>
+    <div class="kpi-sub">Heuristic under English-centric WordPiece</div>
+  </div>
+</div>
+<div class="token-box">
+  <b style="font-size:0.84rem;">Custom English WordPiece Preview ({len(diag['en_tokens'])} pills)</b>
+  {_render_token_pills(diag['en_tokens'], lambda _: 'tok-en')}
+</div>
+<div class="token-box">
+  <b style="font-size:0.84rem;">Custom {html.escape(diag['in_script'])} Fragmentation Preview ({len(diag['in_tokens'])} pills)</b>
+  {_render_token_pills(diag['in_tokens'][:80], lambda t: 'tok-frag' if t.startswith('##') else '')}
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # TAB 3 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
+    # ═════════════════════════════════════════════════════════════════════════
+    with tab3:
+        atlas_model = st.selectbox(
+            "Select Model Embedding Space to Inspect",
+            options=model_keys,
+            format_func=lambda k: f"{models_meta[k]['short_label']} — {models_meta[k]['family']}",
+            index=0,
+            key="atlas_model_select",
+        )
+
+        st.markdown('<div class="sec-h">2D PCA Vector Space Map — 9 Indian Languages vs. English Anchors</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sec-sub">Projects all 22 cultural concepts, 9 literal controls, and 4 English category centroids '
+            'from 32-D unit space using <code>scikit-learn</code> PCA. Notice how <i>Literal Controls</i> stay close to their '
+            'English diamond anchors while culturally loaded idioms drift outward.</div>',
+            unsafe_allow_html=True,
+        )
+        atlas_pca = compute_atlas_pca(atlas_model)
+        st.plotly_chart(_build_atlas_pca_fig(atlas_pca, atlas_model), **_fw(st.plotly_chart), config={"displayModeBar": False})
+
+        st.markdown('<div class="sec-h">9-Language × Category Drift Heatmap</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sec-sub">Compare mean Three-Way Triangle Drift across <b>Kinship & Honorifics</b>, '
+            '<b>Philosophy</b>, <b>Everyday Idioms</b>, and <b>Literal Controls</b>.</div>',
+            unsafe_allow_html=True,
+        )
+        heat_df = compute_language_category_heatmap(atlas_model)
+        st.plotly_chart(_build_lang_cat_heatmap(heat_df), **_fw(st.plotly_chart), config={"displayModeBar": False})
+
+        st.markdown('<div class="sec-h">2025–2026 Research Context & Positioning</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sec-sub">Situating this undergraduate audit alongside recent peer-reviewed Indian NLP and '
+            'massively multilingual encoder research.</div>',
+            unsafe_allow_html=True,
+        )
         st.markdown(
             """
-<div class="callout-warn">
-  <b>Methodological Transparency:</b><br>
-  • <b>Subword Fertility Asymmetry:</b> English-centric WordPiece tokenizers (e.g., <code>all-MiniLM-L6-v2</code>) allocate 4×–6× more subword tokens per Indic word than for English, often fragmenting non-Latin scripts into unknown or character-level pieces. Measured drift therefore reflects <i>both</i> tokenizer fragmentation and semantic mismatch.<br>
-  • <b>Polysemy & Gloss Reduction:</b> Culturally loaded words (e.g., <i>maya</i>, <i>rasa</i>, <i>paavam</i>) encode multiple simultaneous registers. Single-sentence English anchor glosses inevitably privilege one dominant meaning.<br>
-  • <b>Embedding Anisotropy & Benchmark Scale:</b> Raw cosine similarities in MiniLM spaces occupy narrow upper-cone distributions (scores slightly above 1.0 in drift indicate negative cosine similarity from near-orthogonal/inverted representations). The empirical lexical corpus spans <i>n</i> = 41 words plus 6 extended literal controls; expanding to native-speaker human evaluations is the next research milestone.<br>
-  • <b>Cached Benchmark Provenance:</b> To guarantee zero crashes, zero login walls, and sub-second load times without PyTorch on free hosting, precomputed 64-D unit vectors are factored via spectral decomposition from valid cosine similarity matrices (derived from our empirical MiniLM experiment dashboards for the 41-word corpus). Live custom inputs seamlessly fall back to an anchored TF-IDF character n-gram projector when no external API key is present.
+<div class="lit-grid">
+  <div class="lit-card drift">
+    <div class="lit-venue">arXiv · 2025 · Tomar et al.</div>
+    <div class="lit-title">BharatBBQ: Multilingual Bias Benchmark for Indian Contexts</div>
+    <p class="lit-body">Extends Western BBQ across <b>8 languages</b> (English, Hindi, Bengali, Marathi, Tamil, Telugu, Odia, Assamese) and <b>13 Indian social categories</b> (including 3 intersectional groups), showing stereotypes amplify in Indian languages relative to English.</p>
+  </div>
+  <div class="lit-card drift">
+    <div class="lit-venue">AI4Bharat (IIT Madras) · 2025</div>
+    <div class="lit-title">Indic-Bias: Fairness Across 85 Indian Identity Groups</div>
+    <p class="lit-body">Measures allocative and representational harms across <b>85 Indian identity groups</b> via three structured tasks — <i>plausibility</i>, <i>judgment</i>, and <i>generation</i> — directly complementing our lexical-embedding drift lens.</p>
+  </div>
+  <div class="lit-card">
+    <div class="lit-venue">NAACL 2025 · AI4Bharat & IBM Research</div>
+    <div class="lit-title">MILU: Multi-task Indic Language Understanding</div>
+    <p class="lit-body">Covers <b>11 languages</b> (10 Indic + English), <b>8 domains</b>, and <b>41–42 subjects</b> drawn from regional Indian exams — revealing persistent gaps in culturally grounded <i>Arts & Humanities</i> and <i>Law</i> relative to STEM.</p>
+  </div>
+  <div class="lit-card">
+    <div class="lit-venue">Findings of NAACL 2025 · IIT Bombay & IBM Research</div>
+    <div class="lit-title">Indic-QA Benchmark (Singh et al.)</div>
+    <p class="lit-body">Context-grounded extractive and abstractive QA benchmark spanning <b>11 major Indian languages</b>, quantifying performance drops between English translation-test pipelines and native source-language reasoning.</p>
+  </div>
+</div>
+<div class="lit-card teal" style="margin-top:0.9rem;">
+  <div class="lit-venue">Johns Hopkins University · Sept 2025 · ModernBERT Architecture</div>
+  <div class="lit-title">mmBERT: Annealed Language Learning for Low-Resource Transfer</div>
+  <p class="lit-body">Pre-trained on <b>3T+ tokens across 1,800+ languages</b> using phased <i>Annealed Language Learning (ALL)</i> — establishing high-resource representations first before injecting 1,700+ low-resource languages in the final decay phase with inverse temperature sampling, roughly doubling low-resource cross-lingual transfer performance.</p>
 </div>
 """,
             unsafe_allow_html=True,
         )
 
-        st.markdown('<div class="section-title">Export Current Audit</div>', unsafe_allow_html=True)
-        dl1, dl2, dl3 = st.columns(3)
-        safe_slug = active_preset["id"] if audit_mode == "Quick Demo Presets" else "custom_audit"
-        with dl1:
+    # ═════════════════════════════════════════════════════════════════════════
+    # TAB 4 — FORMAL MATH, TRANSPARENCY & 1-CLICK EXPORT
+    # ═════════════════════════════════════════════════════════════════════════
+    with tab4:
+        st.markdown('<div class="sec-h">Formal Mathematical Definitions</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sec-sub">Every score rendered in this lab follows the exact equations below.</div>',
+            unsafe_allow_html=True,
+        )
+
+        f1, f2 = st.columns(2)
+        with f1:
+            st.markdown("**1. Cosine Similarity**")
+            st.latex(r"\cos(\mathbf{u}, \mathbf{v}) = \frac{\mathbf{u} \cdot \mathbf{v}}{\|\mathbf{u}\|_2 \, \|\mathbf{v}\|_2} \in [-1, 1]")
+            st.markdown("**2. Three-Way Triangle Drift Score**")
+            st.latex(r"D_{\triangle} = 1 - \frac{\cos(\mathbf{v}_{\mathrm{orig}}, \mathbf{v}_{\mathrm{en}}) + \cos(\mathbf{v}_{\mathrm{orig}}, \mathbf{v}_{\mathrm{back}})}{2}")
+            st.markdown("**3. Angular Meaning Shift**")
+            st.latex(r"\theta = \arccos\!\bigl(\mathrm{clip}(\cos(\mathbf{v}_{\mathrm{orig}}, \mathbf{v}_{\mathrm{en}}), -1, 1)\bigr) \cdot \frac{180^\circ}{\pi}")
+        with f2:
+            st.markdown("**4. Multi-Hop Semantic Telephone Decay Rate**")
+            st.latex(r"\lambda_{\mathrm{hop}} = -\frac{1}{H} \ln\!\left(\frac{\max(R_H, \epsilon)}{R_0}\right), \quad R_h = \cos(\mathbf{v}_0, \mathbf{v}_h)")
+            st.markdown("**5. Token Fertility Ratio (Tokenization Tax)**")
+            st.latex(r"\tau_{\mathrm{tax}} = \frac{N_{\mathrm{tokens}}(\mathrm{Indic}) / N_{\mathrm{words}}(\mathrm{Indic})}{N_{\mathrm{tokens}}(\mathrm{EN}) / N_{\mathrm{words}}(\mathrm{EN})}")
+            st.markdown("**6. Cultural Anchor Repair Gain**")
+            st.latex(r"G_{\mathrm{anchor}} = \frac{D_{5,\mathrm{unanchored}} - D_{5,\mathrm{anchored}}}{D_{5,\mathrm{unanchored}}} \times 100\%")
+
+        st.markdown('<div class="sec-h" style="margin-top:0.9rem;">Methodology & Reproducibility Note</div>', unsafe_allow_html=True)
+        st.markdown(
+            """
+<div class="paper-note">
+  <b>Why Precomputed Web Benchmarks?</b> Free-tier Streamlit Community Cloud provides ~1 GB RAM, which cannot safely download
+  and execute multiple PyTorch transformer models simultaneously on cold start. To guarantee <b>&lt;2-second boot times, zero crashes,
+  zero login walls, and zero API keys required from visitors</b>, this live lab loads precomputed tensors, 5-hop trajectories, and
+  subword diagnostics from <code>data/indic_cultural_benchmarks.json</code> (calibrated to preserve Somesh Santosh Hadimani’s
+  empirical baseline mean drift of <b>0.8379</b> under <code>all-MiniLM-L6-v2</code>).<br><br>
+  <b>Full Local Pipeline Reproduction:</b> Researchers can run the full CLI pipeline locally using <code>python main.py</code>
+  (with <code>sentence-transformers</code> installed locally) to compute live 384-D transformer embeddings across any custom corpus
+  or HuggingFace model checkpoint. Note that measured cross-lingual drift reflects both semantic compression and WordPiece/BPE
+  tokenization asymmetry across Indic scripts.
+</div>
+""",
+            unsafe_allow_html=True,
+        )
+
+        st.markdown('<div class="sec-h">1-Click Audit Report Export</div>', unsafe_allow_html=True)
+        exp_model = st.selectbox(
+            "Choose Model Dataset to Export",
+            options=model_keys,
+            format_func=lambda k: models_meta[k]["short_label"],
+            index=0,
+            key="export_model_select",
+        )
+        csv_bytes, json_bytes, exp_df = build_export_payloads(exp_model)
+        d1, d2 = st.columns(2)
+        with d1:
             st.download_button(
-                label="Download Current Audit (CSV)",
-                data=audit["csv_bytes"],
-                file_name=f"semantic_drift_{safe_slug}_{selected_model}.csv",
+                "Download Full Audit Report (CSV)",
+                data=csv_bytes,
+                file_name=f"cultural_blind_spots_audit_{exp_model.replace('/', '_')}.csv",
                 mime="text/csv",
-                **_full_width_kwargs(st.download_button),
+                **_fw(st.download_button),
             )
-        with dl2:
+        with d2:
             st.download_button(
-                label="Download Current Audit (JSON)",
-                data=audit["json_bytes"],
-                file_name=f"semantic_drift_{safe_slug}_{selected_model}.json",
+                "Download Full Audit Report (JSON)",
+                data=json_bytes,
+                file_name=f"cultural_blind_spots_audit_{exp_model.replace('/', '_')}.json",
                 mime="application/json",
-                **_full_width_kwargs(st.download_button),
-            )
-        with dl3:
-            corpus_csv = get_corpus_dataframe(selected_model, include_extended=True).to_csv(index=False).encode("utf-8-sig")
-            st.download_button(
-                label="Download Full Corpus (CSV)",
-                data=corpus_csv,
-                file_name=f"cultural_blind_spots_corpus_{selected_model}.csv",
-                mime="text/csv",
-                **_full_width_kwargs(st.download_button),
+                **_fw(st.download_button),
             )
 
-        with st.expander("BibTeX Citation"):
-            st.code(
-                """@misc{hadimani2026culturalblindspots,
-  title  = {Cultural Blind Spots: Quantifying Cross-Lingual Semantic Drift in Indian Language AI Embeddings},
-  author = {Hadimani, Somesh},
+        with st.expander("Preview Export Table (22 Curated Cultural Concepts)"):
+            st.dataframe(
+                exp_df[["Language", "Category", "Native Term", "Romanized", "English Gloss", "Triangle Drift (1 - mean)", "Angular Shift (deg)", "Token Fertility (x)", "Preservation Grade"]],
+                hide_index=True,
+                **_fw(st.dataframe),
+            )
+
+        st.markdown('<div class="sec-h">BibTeX Citation</div>', unsafe_allow_html=True)
+        st.code(
+            """@misc{hadimani2026culturalblindspots,
+  title  = {Cultural Blind Spots: Quantifying Cross-Lingual Semantic Drift and Tokenization Bias in Indian Language AI Embeddings},
+  author = {Hadimani, Somesh Santosh},
   year   = {2026},
   url    = {https://github.com/hawkinggradia-commits/cultural-blind-spots},
-  note   = {Interactive research auditor built with Streamlit, Plotly, and scikit-learn}
+  note   = {Live interactive research lab: https://cultural-blind09-spots.streamlit.app}
 }""",
-                language="bibtex",
-            )
+            language="bibtex",
+        )
 
     st.markdown(
         """
-<div class="footer-note">
-  Cross-Lingual Semantic Drift Auditor · Somesh Hadimani ·
-  <a href="https://github.com/hawkinggradia-commits/cultural-blind-spots" target="_blank" style="color:#1e3a8a;text-decoration:none;">GitHub Repository</a> ·
-  <a href="https://cultural-blind09-spots.streamlit.app" target="_blank" style="color:#1e3a8a;text-decoration:none;">Live Demo</a>
+<div class="footer-editorial">
+  Cultural Blind Spots Research Lab · <b>Somesh Santosh Hadimani</b> ·
+  <a href="https://github.com/hawkinggradia-commits/cultural-blind-spots" target="_blank">GitHub Repository</a> ·
+  <a href="https://cultural-blind09-spots.streamlit.app" target="_blank">Live App</a> ·
+  Built for open, human-centered multilingual NLP evaluation.
 </div>
 """,
         unsafe_allow_html=True,

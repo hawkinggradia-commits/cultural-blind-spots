@@ -1,0 +1,66 @@
+name: Keep Alive Forever (Awake + Heartbeat)
+
+permissions:
+  contents: write
+
+on:
+  schedule:
+    - cron: "0 */5 * * *"
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: "Target Streamlit Community Cloud URL"
+        required: false
+        default: "https://cultural-blind09-spots.streamlit.app"
+
+jobs:
+  wake_streamlit:
+    name: Headless Chromium Wake & Active Session
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Playwright Chromium (CI runner only)
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright
+          playwright install chromium
+          playwright install-deps chromium
+
+      - name: Wake Streamlit app and log 8s active traffic
+        env:
+          STREAMLIT_APP_URL: ${{ inputs.target_url || 'https://cultural-blind09-spots.streamlit.app' }}
+        run: python scripts/wake_app.py
+
+  anti_expiry_heartbeat:
+    name: Anti-60-Day Expiry Heartbeat
+    needs: wake_streamlit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Commit heartbeat on day 01 or 15 UTC
+        run: |
+          DAY=$(date -u +%d)
+          if [ "$DAY" = "01" ] || [ "$DAY" = "15" ]; then
+            STAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+            mkdir -p logs
+            echo "Keep-Alive Heartbeat Renewed: ${STAMP}" > logs/keep_alive_heartbeat.txt
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add logs/keep_alive_heartbeat.txt
+            git diff --cached --quiet || git commit -m "chore(heartbeat): anti-60-day cron renewal [skip ci]"
+            git push origin HEAD:main
+            echo "Heartbeat pushed for ${STAMP}"
+          else
+            echo "Heartbeat not due today (UTC day=${DAY}; runs automatically on day 01 and 15 UTC)."
+          fi
