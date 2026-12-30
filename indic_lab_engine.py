@@ -25,6 +25,7 @@ from sklearn.decomposition import PCA
 ROOT = Path(__file__).resolve().parent
 DATA_FILE = ROOT / "data" / "indic_cultural_benchmarks.json"
 BRIDGES_FILE = ROOT / "data" / "cultural_bridges.json"
+HARMS_FILE = ROOT / "data" / "high_stakes_harms.json"
 
 SCRIPT_RANGES = [
     ("Kannada", 0x0C80, 0x0CFF, 5.38),
@@ -332,3 +333,113 @@ def build_bridges_export_payloads() -> Tuple[bytes, bytes, pd.DataFrame]:
     csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
     json_bytes = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
     return csv_bytes, json_bytes, df
+
+
+@st.cache_resource(show_spinner=False)
+def load_high_stakes_harms() -> dict:
+    """Load the offline High-Stakes Translation Harm Auditor dataset."""
+    if not HARMS_FILE.exists():
+        raise FileNotFoundError("data/high_stakes_harms.json not found.")
+    with HARMS_FILE.open(encoding="utf-8") as f:
+        return json.load(f)
+
+
+def build_custom_safe_prompt(domain_name: str, source_language: str, raw_phrase: str) -> str:
+    """Build a ready-to-copy culturally safeguarded prompt for field workers offline."""
+    phrase = raw_phrase.strip() or "<paste patient / farmer / student phrase here>"
+    lang = source_language.strip() or "Indian regional language"
+
+    if domain_name == "Rural Healthcare":
+        guidance = (
+            "Check for somatic idioms (e.g., 'ushna / body heat', 'ghabrahat / sinking heart', "
+            "'chills inside bones', 'eyes darkening on standing') before assuming anxiety or dismissing "
+            "symptoms due to normal temperature. List possible clinical red flags requiring vitals/triage "
+            f"and provide 2 empathetic follow-up questions in simple everyday {lang}."
+        )
+        role = "doctor or ASHA health worker"
+    elif domain_name == "Agriculture & Land Records":
+        guidance = (
+            "Preserve statutory regional land/revenue terms verbatim in brackets (e.g., Pahani/RTC, Khata, "
+            "Pauti Khata, Kharif, Rabi, Batai sharecropping, Ayacut, Pattadar Passbook). Never substitute "
+            "'bank account' or 'story'. Provide both a faithful legal meaning and a plain-language next-step "
+            "checklist flagging any risk of wrongful loan/insurance/relief denial."
+        )
+        role = "legal-aid NGO paralegal or revenue officer"
+    else:
+        guidance = (
+            "Separate intellectual depth, moral reasoning, and emotional clarity from literal translation "
+            "artifacts. Recognize regional idioms, ecological metaphors, and classical proverbs BEFORE "
+            "scoring grammar or flagging coherence. Provide: (1) a dignified idiomatic English rendering, "
+            "(2) original conceptual strengths, and (3) constructive feedback respecting the student's voice."
+        )
+        role = "teacher or scholarship reviewer"
+
+    return (
+        f"CULTURALLY-SAFE TRANSLATION PROMPT — {domain_name}\n"
+        f"Audience: {role}\n\n"
+        f"Source Language: {lang}\n"
+        f"Verbatim Statement:\n\"{phrase}\"\n\n"
+        f"Safeguard Instructions:\n{guidance}\n"
+        "Always preserve the speaker's verbatim words alongside your contextual interpretation and "
+        "flag any uncertainty transparently for human review."
+    )
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def build_harms_export_payloads() -> Tuple[bytes, bytes]:
+    """Generate downloadable Practitioner Safeguard Pack (Markdown) and CSV audit."""
+    data = load_high_stakes_harms()
+    domain_lookup = {d["id"]: d for d in data["domains"]}
+    rows = []
+    md_lines = [
+        "# High-Stakes Translation Harm Auditor — Field Safeguard Prompt Pack",
+        f"**Author:** {data['author']}",
+        "",
+        "Ready-to-copy culturally aware system prompts for doctors, ASHA workers, "
+        "legal-aid NGOs, revenue officers, teachers, and scholarship reviewers.",
+        "",
+    ]
+
+    for dom in data["domains"]:
+        md_lines.extend([
+            f"## {dom['name']} ({dom['audience']})",
+            dom["lead"],
+            "",
+            "### Domain Master Prompt",
+            "```text",
+            dom["master_prompt"],
+            "```",
+            "",
+        ])
+
+    for c in data["cases"]:
+        dom_name = domain_lookup[c["domain_id"]]["name"]
+        rows.append({
+            "Domain": dom_name,
+            "Language": c["language"],
+            "Case": c["title"],
+            "Risk Level": c["risk_level"],
+            "Speaker Persona": c["speaker_persona"],
+            "Native Text": c["native_text"],
+            "Naive AI Translation": c["naive_ai_translation"],
+            "Naive Drift": c["naive_drift"],
+            "Safe Anchored Drift": c["safe_drift"],
+            "Real-World Harm": c["real_world_harm"],
+            "Safe Interpretation": c["safe_anchored_interpretation"],
+            "Recommended Action": c["recommended_action"],
+        })
+        md_lines.extend([
+            f"### [{dom_name}] {c['title']} ({c['language']}) — {c['risk_level']}",
+            f"- **Verbatim:** {c['native_text']} (*{c['romanized']}*)",
+            f"- **Naive AI:** \"{c['naive_ai_translation']}\" (Drift `{c['naive_drift']:.3f}`)",
+            f"- **Real-World Harm:** {c['real_world_harm']}",
+            f"- **Safe Action:** {c['recommended_action']}",
+            "```text",
+            c["copyable_safe_prompt"],
+            "```",
+            "",
+        ])
+
+    csv_bytes = pd.DataFrame(rows).to_csv(index=False).encode("utf-8-sig")
+    md_bytes = "\n".join(md_lines).encode("utf-8")
+    return csv_bytes, md_bytes

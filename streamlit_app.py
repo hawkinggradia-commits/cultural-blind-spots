@@ -21,11 +21,14 @@ import streamlit as st
 from indic_lab_engine import (
     analyze_custom_tokenization,
     build_bridges_export_payloads,
+    build_custom_safe_prompt,
     build_export_payloads,
+    build_harms_export_payloads,
     compute_atlas_pca,
     compute_language_category_heatmap,
     load_benchmarks,
     load_cultural_bridges,
+    load_high_stakes_harms,
 )
 
 st.set_page_config(
@@ -575,6 +578,81 @@ html, body, [class*="css"] {
     font-weight: 600;
     margin-top: 0.35rem;
     line-height: 1.45;
+}
+
+/* High-Stakes Harm Auditor Cards */
+.harm-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin: 0.7rem 0 1.1rem 0;
+}
+@media (max-width: 920px) {
+    .harm-grid-3 { grid-template-columns: 1fr; }
+}
+.harm-stage-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--ink);
+    border-radius: 10px;
+    padding: 1.05rem 1.18rem;
+}
+.harm-stage-card.danger {
+    background: var(--drift-soft);
+    border-color: var(--drift-border);
+    border-top-color: var(--drift);
+}
+.harm-stage-card.safe {
+    background: var(--preserve-soft);
+    border-color: var(--preserve-border);
+    border-top-color: var(--preserve);
+}
+.harm-stage-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    margin-bottom: 0.45rem;
+}
+.harm-native-quote {
+    font-size: 1.08rem;
+    font-weight: 600;
+    line-height: 1.48;
+    color: var(--ink);
+    margin: 0.25rem 0 0.35rem 0;
+}
+.risk-badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.66rem;
+    font-weight: 700;
+    padding: 0.16rem 0.55rem;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.45rem;
+}
+.risk-critical {
+    background: #FEE2E2;
+    color: #991B1B;
+    border: 1px solid #FCA5A5;
+}
+.risk-high {
+    background: #FFEDD5;
+    color: #9A3412;
+    border: 1px solid #FDBA74;
+}
+.risk-safe {
+    background: #CCFBF1;
+    color: #115E59;
+    border: 1px solid #5EEAD4;
+}
+.harm-body {
+    font-size: 0.84rem;
+    line-height: 1.5;
+    color: #292524;
+    margin: 0.35rem 0 0 0;
 }
 
 .footer-editorial {
@@ -1268,6 +1346,53 @@ def _build_cultural_bridge_radial_fig(bridges: List[dict], active_bridge: dict, 
     return fig
 
 
+def _build_harm_reduction_fig(domain_cases: List[dict], domain_name: str) -> go.Figure:
+    """Horizontal bar comparison showing Naive AI Drift vs. Culturally-Aware Prompt."""
+    labels = [f"{c['language']} · {c['title'].split('(')[0].strip()[:28]}" for c in domain_cases]
+    naive_vals = [float(c["naive_drift"]) for c in domain_cases]
+    safe_vals = [float(c["safe_drift"]) for c in domain_cases]
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            y=labels,
+            x=naive_vals,
+            orientation="h",
+            name="Naive English-Centric AI Drift",
+            marker_color="#C2410C",
+            text=[f"{v:.2f}" for v in naive_vals],
+            textposition="outside",
+            textfont=dict(family="JetBrains Mono, monospace", size=10.5, color="#9A3412"),
+            hovertemplate="<b>%{y}</b><br>Naive Drift: <b>%{x:.3f}</b><extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            y=labels,
+            x=safe_vals,
+            orientation="h",
+            name="With Safe Context Prompt",
+            marker_color="#0F766E",
+            text=[f"{v:.2f}" for v in safe_vals],
+            textposition="outside",
+            textfont=dict(family="JetBrains Mono, monospace", size=10.5, color="#115E59"),
+            hovertemplate="<b>%{y}</b><br>Safeguarded Drift: <b>%{x:.3f}</b><extra></extra>",
+        )
+    )
+    fig.update_layout(
+        barmode="group",
+        height=max(250, 78 * len(domain_cases)),
+        margin=dict(l=215, r=42, t=34, b=36),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family="Inter, sans-serif", color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.04, xanchor="left", x=0, font=dict(size=10.5)),
+        xaxis=dict(title=f"Semantic Drift Risk — {domain_name} (1 − cos)", range=[0, 1.08], gridcolor="#E7E5E4"),
+        yaxis=dict(autorange="reversed"),
+    )
+    return fig
+
+
 def main() -> None:
     try:
         data = load_benchmarks()
@@ -1307,12 +1432,13 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    tab1, tab2, tab_bridges, tab3, tab4 = st.tabs([
-        "1 · Semantic Telephone Lab",
-        "2 · Tokenization X-Ray",
+    tab1, tab2, tab_bridges, tab_harms, tab3, tab4 = st.tabs([
+        "1 · Telephone Lab",
+        "2 · Token X-Ray",
         "3 · Cultural Bridges",
-        "4 · Cross-Lingual Atlas",
-        "5 · Formal Math & Export",
+        "4 · Harm Auditor",
+        "5 · Drift Atlas",
+        "6 · Math & Export",
     ])
 
     # ═════════════════════════════════════════════════════════════════════════
@@ -1685,7 +1811,138 @@ def main() -> None:
                 )
 
     # ═════════════════════════════════════════════════════════════════════════
-    # TAB 4 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
+    # TAB 4 — HIGH-STAKES TRANSLATION HARM AUDITOR (SELFLESS PUBLIC UTILITY)
+    # ═════════════════════════════════════════════════════════════════════════
+    with tab_harms:
+        try:
+            harms_data = load_high_stakes_harms()
+            domains = harms_data["domains"]
+            all_cases = harms_data["cases"]
+        except Exception as exc:
+            st.error(f"Could not load high-stakes harms dataset: {exc}")
+            domains, all_cases = [], []
+
+        if domains and all_cases:
+            st.markdown('<div class="sec-h">High-Stakes Translation Harm Auditor</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="bridge-lead" style="border-left-color:#C2410C;">'
+                'Semantic drift is not an abstract benchmark curiosity. When naive English-centric AI translates '
+                'a villager’s medical idiom, a farmer’s land record, or a student’s mother-tongue metaphor, '
+                '<b>vulnerable non-English speakers pay the real-world price</b>. Use the domain toggles below '
+                'to inspect authentic failure modes and copy free, culturally-safe prompts for clinics, NGOs, and classrooms.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+
+            domain_names = [d["name"] for d in domains]
+            domain_by_name = {d["name"]: d for d in domains}
+            selected_domain_name = st.radio(
+                "Select Real-World Domain",
+                options=domain_names,
+                horizontal=True,
+                key="harm_domain_radio",
+            )
+            active_domain = domain_by_name[selected_domain_name]
+            domain_cases = [c for c in all_cases if c["domain_id"] == active_domain["id"]]
+
+            st.caption(f"**For {active_domain['audience']}:** {active_domain['lead']}")
+
+            case_map = {c["id"]: c for c in domain_cases}
+            case_opts = list(case_map.keys())
+            if st.session_state.get("harm_case_select") not in case_opts:
+                st.session_state["harm_case_select"] = case_opts[0]
+            sel_case_id = st.selectbox(
+                "Choose Preloaded Authentic Field Case",
+                options=case_opts,
+                format_func=lambda cid: f"{case_map[cid]['language']} · {case_map[cid]['title']} [{case_map[cid]['risk_level']}]",
+                key="harm_case_select",
+            )
+            ac = case_map[sel_case_id]
+            risk_cls = "risk-critical" if ac["risk_tier"] == "CRITICAL" else "risk-high"
+            drift_drop_pct = ((ac["naive_drift"] - ac["safe_drift"]) / max(ac["naive_drift"], 1e-6)) * 100.0
+
+            st.markdown(
+                f"""
+<div class="harm-grid-3">
+  <div class="harm-stage-card">
+    <div class="harm-stage-label">1 · Speaker’s Authentic Voice ({html.escape(ac['language'])})</div>
+    <span class="tag-pill">{html.escape(ac['speaker_persona'])}</span>
+    <div class="harm-native-quote">“{html.escape(ac['native_text'])}”</div>
+    <div style="font-size:0.78rem;font-style:italic;color:#78716C;">{html.escape(ac['romanized'])}</div>
+    <p class="harm-body"><b>True meaning:</b> {html.escape(ac['actual_meaning'])}</p>
+  </div>
+  <div class="harm-stage-card danger">
+    <div class="harm-stage-label" style="color:#9A3412;">2 · Naive AI Mistranslation</div>
+    <span class="risk-badge {risk_cls}">{html.escape(ac['risk_level'])} · DRIFT {ac['naive_drift']:.3f}</span>
+    <div class="harm-native-quote" style="color:#9A3412;">“{html.escape(ac['naive_ai_translation'])}”</div>
+    <p class="harm-body"><b>Real-world harm:</b> {html.escape(ac['real_world_harm'])}</p>
+  </div>
+  <div class="harm-stage-card safe">
+    <div class="harm-stage-label" style="color:#115E59;">3 · Safe Culturally-Aware Resolution</div>
+    <span class="risk-badge risk-safe">DRIFT CUT −{drift_drop_pct:.0f}% → {ac['safe_drift']:.3f}</span>
+    <p class="harm-body" style="margin-top:0.2rem;"><b>Safe interpretation:</b> {html.escape(ac['safe_anchored_interpretation'])}</p>
+    <p class="harm-body"><b>Recommended action:</b> {html.escape(ac['recommended_action'])}</p>
+  </div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+            # 1-Click Copy Safe Context Prompt Box (native Streamlit copy button!)
+            st.markdown('<div class="sec-h">1-Click “Copy Safe Context Prompt” Box</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="sec-sub">Hover the top-right corner of the prompt box below and click the <b>Copy</b> icon '
+                'to paste directly into any clinical, legal-aid, or classroom AI assistant.</div>',
+                unsafe_allow_html=True,
+            )
+            prompt_scope = st.radio(
+                "Prompt Type",
+                options=["Case-Specific Safe Prompt", f"Domain Master System Prompt ({active_domain['name']})"],
+                horizontal=True,
+                key="harm_prompt_scope",
+            )
+            prompt_text = (
+                ac["copyable_safe_prompt"]
+                if prompt_scope == "Case-Specific Safe Prompt"
+                else active_domain["master_prompt"]
+            )
+            st.code(prompt_text, language="markdown")
+
+            # Offline custom field-phrase safeguard generator
+            with st.expander("Generate a Safe Context Prompt for Your Own Field Phrase (Offline · Zero API Key)"):
+                g1, g2 = st.columns([1.0, 2.2])
+                with g1:
+                    custom_lang = st.text_input("Source Language", value=ac["language"], key="harm_gen_lang")
+                with g2:
+                    custom_phrase = st.text_input("Verbatim Phrase (Patient / Farmer / Student)", value=ac["native_text"], key="harm_gen_phrase")
+                st.code(build_custom_safe_prompt(selected_domain_name, custom_lang, custom_phrase), language="markdown")
+
+            # Risk Reduction Chart for active domain
+            st.markdown(f'<div class="sec-h">Risk Reduction Across {html.escape(active_domain["name"])} Cases</div>', unsafe_allow_html=True)
+            st.plotly_chart(_build_harm_reduction_fig(domain_cases, active_domain["name"]), **_fw(st.plotly_chart), config={"displayModeBar": False})
+
+            # Downloadable Practitioner Safeguard Pack
+            h_csv, h_md = build_harms_export_payloads()
+            hd1, hd2 = st.columns(2)
+            with hd1:
+                st.download_button(
+                    "Download Safeguard Prompt Pack (Markdown)",
+                    data=h_md,
+                    file_name="field_safeguard_prompt_pack.md",
+                    mime="text/markdown",
+                    **_fw(st.download_button),
+                )
+            with hd2:
+                st.download_button(
+                    "Download High-Stakes Harm Audit (CSV)",
+                    data=h_csv,
+                    file_name="high_stakes_translation_harms.csv",
+                    mime="text/csv",
+                    **_fw(st.download_button),
+                )
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # TAB 5 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
     # ═════════════════════════════════════════════════════════════════════════
     with tab3:
         atlas_model = st.selectbox(
