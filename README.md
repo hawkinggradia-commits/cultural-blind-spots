@@ -24,7 +24,7 @@ Auditing culturally unique Indian kinship, philosophical, and idiomatic terms us
 
 ---
 
-## Interactive 4-Tab Research Lab
+## Interactive 5-Tab Research Lab
 
 1. **Tab 1 — Multi-Hop “Semantic Telephone” Simulator & Triangle Lab**
    - Top 4 KPI cards: Baseline Mean Drift (`0.8379`), Angular Meaning Shift ($\theta^\circ$), Mean Tokenization Tax ($\times$), and Anchor Repair Gain (`%`).
@@ -35,12 +35,16 @@ Auditing culturally unique Indian kinship, philosophical, and idiomatic terms us
    - Color-coded subword token pills comparing English vs. native Indic scripts, reporting exact **Token Fertility Ratio ($\times$)** and **UTF-8 Byte Inflation**.
    - Offline **Live Custom Sentence Analyzer** (`<20ms`, zero API key) for testing any English or Indic sentence.
 
-3. **Tab 3 — Cross-Lingual Atlas & 2025–2026 Research Context**
+3. **Tab 3 — The Universal Cultural Bridge (Cross-Cultural Empathy Map)**
+   - Connects 9 untranslatable Indian concepts (*Ooru*, *Viraha*, *Chardi Kala*, *Virundhombal*, *Jivhala*, *Adda*, *Mamakaram*, *Gathikedu*, *Aparigraha*) to their closest soul-siblings across world cultures (*Furusato*, *Hiraeth*, *Heimat*, *Saudade*, *Mono no aware*, *Ganbaru*, *Ubuntu*, *Philoxenia*, *Karam*, *Jeong*, *Hygge*, *Fika*, *Sobremesa*, and more) using [`data/cultural_bridges.json`](data/cultural_bridges.json).
+   - Interactive Plotly **Radial Empathy Network** & **Global Constellation** comparing deep-teal cross-cultural resonance against outer-rim vermilion English flattening drift, with one-click CSV/JSON export.
+
+4. **Tab 4 — Cross-Lingual Atlas & 2025–2026 Research Context**
    - Interactive **2D PCA Vector Space Map** (`scikit-learn`) of all 9 Indian languages vs. English literal anchors.
    - **9-Language × 4-Category Drift Heatmap** (*Kinship & Honorifics*, *Philosophy*, *Everyday Idioms*, *Literal Controls*).
    - Research positioning alongside **BharatBBQ (2025)**, **AI4Bharat Indic-Bias (2025)**, **MILU (NAACL 2025)**, **Indic-QA Benchmark (NAACL 2025)**, and **mmBERT (Sept 2025)**.
 
-4. **Tab 4 — Formal Math, Transparency & 1-Click Export**
+5. **Tab 5 — Formal Math, Transparency & 1-Click Export**
    - `st.latex` definitions for Cosine Similarity, Three-Way Triangle Drift, Angular Shift, Multi-Hop Decay Rate, Token Fertility Ratio, and Anchor Repair Gain.
    - Reproducibility note + one-click **CSV / JSON Audit Report** exports and **BibTeX** citation.
 

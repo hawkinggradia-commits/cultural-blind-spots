@@ -20,10 +20,12 @@ import streamlit as st
 
 from indic_lab_engine import (
     analyze_custom_tokenization,
+    build_bridges_export_payloads,
     build_export_payloads,
     compute_atlas_pca,
     compute_language_category_heatmap,
     load_benchmarks,
+    load_cultural_bridges,
 )
 
 st.set_page_config(
@@ -48,7 +50,7 @@ def _fw(fn) -> dict:
 st.markdown(
     """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Malayalam:wght@400;600&family=Noto+Sans+Gujarati:wght@400;600&family=Noto+Sans+Gurmukhi:wght@400;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Kannada:wght@400;600&family=Noto+Sans+Devanagari:wght@400;600&family=Noto+Sans+Tamil:wght@400;600&family=Noto+Sans+Telugu:wght@400;600&family=Noto+Sans+Bengali:wght@400;600&family=Noto+Sans+Malayalam:wght@400;600&family=Noto+Sans+Gujarati:wght@400;600&family=Noto+Sans+Gurmukhi:wght@400;600&family=Noto+Sans+JP:wght@400;600&family=Noto+Sans+KR:wght@400;600&family=Noto+Sans+Arabic:wght@400;600&display=swap');
 
 :root {
     --paper: #FAF9F6;
@@ -83,7 +85,8 @@ header { visibility: hidden; }
 html, body, [class*="css"] {
     font-family: 'Inter', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil',
                  'Noto Sans Telugu', 'Noto Sans Bengali', 'Noto Sans Malayalam',
-                 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', sans-serif;
+                 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans JP',
+                 'Noto Sans KR', 'Noto Sans Arabic', sans-serif;
     color: var(--ink);
 }
 
@@ -453,6 +456,125 @@ html, body, [class*="css"] {
     line-height: 1.58;
     color: var(--ink-soft);
     margin: 0.5rem 0 1rem 0;
+}
+
+/* Cultural Bridges Editorial Cards */
+.bridge-lead {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--preserve);
+    border-radius: 0 10px 10px 0;
+    padding: 0.95rem 1.25rem;
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.04rem;
+    line-height: 1.54;
+    color: var(--ink-soft);
+    margin-bottom: 1rem;
+}
+.bridge-split {
+    display: grid;
+    grid-template-columns: 1fr 1.65fr;
+    gap: 1rem;
+    margin: 0.7rem 0 1rem 0;
+}
+@media (max-width: 860px) {
+    .bridge-split { grid-template-columns: 1fr; }
+}
+.bridge-loss-card {
+    background: var(--drift-soft);
+    border: 1px solid var(--drift-border);
+    border-top: 4px solid var(--drift);
+    border-radius: 10px;
+    padding: 1.15rem 1.25rem;
+}
+.bridge-loss-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.70rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #9A3412;
+    margin-bottom: 0.45rem;
+}
+.bridge-gloss {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--drift);
+    margin: 0.1rem 0 0.35rem 0;
+}
+.bridge-siblings-wrap {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+@media (max-width: 960px) {
+    .bridge-siblings-wrap { grid-template-columns: 1fr; }
+}
+.bridge-sibling-card {
+    background: var(--card);
+    border: 1px solid var(--preserve-border);
+    border-top: 4px solid var(--preserve);
+    border-radius: 10px;
+    padding: 0.95rem 1.05rem;
+}
+.bridge-sib-native {
+    font-size: 1.28rem;
+    font-weight: 600;
+    color: var(--ink);
+    margin-top: 0.2rem;
+}
+.bridge-sib-term {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.05rem;
+    font-style: italic;
+    color: var(--preserve);
+    font-weight: 600;
+}
+.bridge-res-badge {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.67rem;
+    font-weight: 600;
+    color: #115E59;
+    background: var(--preserve-soft);
+    border: 1px solid var(--preserve-border);
+    border-radius: 999px;
+    padding: 0.12rem 0.48rem;
+    margin-top: 0.35rem;
+}
+.bridge-truth {
+    background: var(--preserve-soft);
+    border: 1px solid var(--preserve-border);
+    border-radius: 10px;
+    padding: 0.9rem 1.2rem;
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 1.02rem;
+    font-style: italic;
+    color: #134E4A;
+    margin: 0.55rem 0 1.2rem 0;
+}
+.bridge-compendium-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0.5rem 0 1rem 0;
+}
+@media (max-width: 900px) {
+    .bridge-compendium-grid { grid-template-columns: 1fr; }
+}
+.bridge-mini-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 0.85rem 1rem;
+}
+.bridge-mini-chain {
+    font-size: 0.80rem;
+    color: var(--preserve);
+    font-weight: 600;
+    margin-top: 0.35rem;
+    line-height: 1.45;
 }
 
 .footer-editorial {
@@ -893,6 +1015,259 @@ def _build_lang_cat_heatmap(df_mat: pd.DataFrame) -> go.Figure:
     return fig
 
 
+def _build_cultural_bridge_radial_fig(bridges: List[dict], active_bridge: dict, view_mode: str) -> go.Figure:
+    """
+    Interactive Plotly radial empathy network showing how Indian cultural concepts
+    cluster tightly near their global soul-siblings (deep teal) while Western
+    flattened English glosses drift far onto the outer rim (vermilion).
+    """
+    fig = go.Figure()
+    theta_ring = np.linspace(0, 2 * np.pi, 120)
+
+    if view_mode == "Focused Radial Empathy Network":
+        # Concentric rings separating instinctive empathy zone vs flattened margin
+        for r_val, lbl, col in [
+            (0.54, "Soul-Sibling Empathy Zone (Resonance ≥ 0.85)", "rgba(15, 118, 110, 0.25)"),
+            (1.12, "Flattened English Margin (High Drift)", "rgba(194, 65, 12, 0.28)"),
+        ]:
+            fig.add_trace(
+                go.Scatter(
+                    x=r_val * np.cos(theta_ring),
+                    y=r_val * np.sin(theta_ring),
+                    mode="lines",
+                    line=dict(color=col, width=1.2, dash="dot"),
+                    hoverinfo="skip",
+                    showlegend=False,
+                )
+            )
+            fig.add_annotation(
+                x=0.0,
+                y=-r_val - 0.055,
+                text=lbl,
+                showarrow=False,
+                font=dict(size=9.5, family="JetBrains Mono, monospace", color="#78716C"),
+            )
+
+        siblings = active_bridge["soul_siblings"]
+        # Place soul-siblings evenly on upper/side empathy arc (well away from English vector)
+        sib_angles = [math.radians(150), math.radians(90), math.radians(30)]
+        for i, sib in enumerate(siblings):
+            ang = sib_angles[i % len(sib_angles)]
+            dist_r = 0.34 + (1.0 - float(sib["resonance"])) * 1.35
+            sx = dist_r * math.cos(ang)
+            sy = dist_r * math.sin(ang)
+
+            # Deep teal bridge spoke
+            fig.add_trace(
+                go.Scatter(
+                    x=[0.0, sx],
+                    y=[0.0, sy],
+                    mode="lines",
+                    line=dict(color="#0F766E", width=2.8),
+                    hoverinfo="skip",
+                    showlegend=(i == 0),
+                    name="Sister-Culture Empathy Bridge",
+                )
+            )
+            # Midpoint resonance tag
+            fig.add_annotation(
+                x=sx * 0.52,
+                y=sy * 0.52,
+                text=f"{int(round(sib['resonance'] * 100))}%",
+                showarrow=False,
+                bgcolor="#F0FDFA",
+                bordercolor="#99F6E4",
+                borderwidth=1,
+                font=dict(size=9.5, family="JetBrains Mono, monospace", color="#0F766E"),
+            )
+            # Sibling node
+            fig.add_trace(
+                go.Scatter(
+                    x=[sx],
+                    y=[sy],
+                    mode="markers+text",
+                    marker=dict(size=20, color="#0F766E", line=dict(width=2.5, color="#FFFFFF")),
+                    text=[f"{sib['term']}<br>({sib['native']} · {sib['culture']})"],
+                    textposition="top center",
+                    textfont=dict(size=11, color="#18181B"),
+                    customdata=[[sib["culture"], sib["region"], sib["resonance"], sib["nuance"]]],
+                    hovertemplate=(
+                        "<b>%{text}</b><br>"
+                        "Region: %{customdata[1]}<br>"
+                        "Shared Resonance: <b>%{customdata[2]:.0%}</b><br>"
+                        "%{customdata[3]}<extra></extra>"
+                    ),
+                    showlegend=(i == 0),
+                    name="Global Soul-Sibling",
+                )
+            )
+
+        # Flattened Western English node pushed outward in vermilion
+        en_ang = math.radians(-58)
+        en_r = 1.08
+        ex = en_r * math.cos(en_ang)
+        ey = en_r * math.sin(en_ang)
+        fig.add_trace(
+            go.Scatter(
+                x=[0.0, ex],
+                y=[0.0, ey],
+                mode="lines",
+                line=dict(color="#C2410C", width=2.2, dash="dash"),
+                hoverinfo="skip",
+                name="English Flattening Drift",
+            )
+        )
+        fig.add_annotation(
+            x=ex * 0.55,
+            y=ey * 0.55,
+            text=f"Drift {active_bridge['english_drift']:.2f}",
+            showarrow=False,
+            bgcolor="#FFF7ED",
+            bordercolor="#FDBA74",
+            borderwidth=1,
+            font=dict(size=9.5, family="JetBrains Mono, monospace", color="#9A3412"),
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=[ex],
+                y=[ey],
+                mode="markers+text",
+                marker=dict(symbol="diamond", size=19, color="#C2410C", line=dict(width=2, color="#FFFFFF")),
+                text=[f"English: “{active_bridge['english_flattened_gloss']}”"],
+                textposition="bottom center",
+                textfont=dict(size=10.5, color="#9A3412"),
+                customdata=[[active_bridge["english_drift"], active_bridge["what_english_erases"]]],
+                hovertemplate=(
+                    "<b>Flattened Western English Gloss</b><br>"
+                    "%{text}<br>"
+                    "Drift Score: <b>%{customdata[0]:.3f}</b><br>"
+                    "%{customdata[1]}<extra></extra>"
+                ),
+                name="Flattened English Gloss",
+            )
+        )
+
+        # Center Indian Concept Anchor
+        fig.add_trace(
+            go.Scatter(
+                x=[0.0],
+                y=[0.0],
+                mode="markers+text",
+                marker=dict(size=28, color="#18181B", line=dict(width=3, color="#FAF9F6")),
+                text=[f"{active_bridge['romanized']}<br>({active_bridge['native_script']})"],
+                textposition="bottom center",
+                textfont=dict(size=12, color="#18181B", family="Inter, sans-serif"),
+                customdata=[[active_bridge["indian_language"], active_bridge["domain"], active_bridge["indian_essence"]]],
+                hovertemplate=(
+                    "<b>%{text}</b> · %{customdata[0]}<br>"
+                    "Domain: %{customdata[1]}<br>"
+                    "%{customdata[2]}<extra></extra>"
+                ),
+                name="Indian Concept Hub",
+            )
+        )
+
+        fig.update_layout(
+            height=470,
+            margin=dict(l=24, r=24, t=36, b=24),
+            paper_bgcolor="#FFFFFF",
+            plot_bgcolor="#FAF9F6",
+            font=dict(family="Inter, sans-serif", color="#18181B"),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10.5)),
+            xaxis=dict(range=[-1.45, 1.45], visible=False),
+            yaxis=dict(range=[-1.35, 1.25], visible=False, scaleanchor="x", scaleratio=1),
+        )
+        return fig
+
+    # Global Constellation Mode — all 9 Indian hubs + 27 sister-culture nodes + 9 English outer nodes
+    for r_val, col in [(0.62, "rgba(24, 24, 27, 0.14)"), (0.98, "rgba(15, 118, 110, 0.22)"), (1.42, "rgba(194, 65, 12, 0.24)")]:
+        fig.add_trace(
+            go.Scatter(
+                x=r_val * np.cos(theta_ring),
+                y=r_val * np.sin(theta_ring),
+                mode="lines",
+                line=dict(color=col, width=1.1, dash="dot"),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+
+    n_b = len(bridges)
+    for i, b in enumerate(bridges):
+        ang = 2 * math.pi * i / n_b + math.pi / 18
+        hx, hy = 0.62 * math.cos(ang), 0.62 * math.sin(ang)
+        ex, ey = 1.42 * math.cos(ang), 1.42 * math.sin(ang)
+
+        # English outer drift spoke
+        fig.add_trace(
+            go.Scatter(
+                x=[hx, ex], y=[hy, ey], mode="lines",
+                line=dict(color="rgba(194, 65, 12, 0.30)", width=1.2, dash="dash"),
+                hoverinfo="skip", showlegend=(i == 0), name="English Drift Vector",
+            )
+        )
+        fig.add_trace(
+            go.Scatter(
+                x=[ex], y=[ey], mode="markers+text",
+                marker=dict(symbol="diamond", size=9, color="#C2410C"),
+                text=[b["english_flattened_gloss"].split(" / ")[0]],
+                textposition="top center",
+                textfont=dict(size=8.6, color="#9A3412"),
+                hovertemplate=f"<b>EN: “{b['english_flattened_gloss']}”</b><br>Flattens {b['romanized']} ({b['indian_language']})<br>Drift: <b>{b['english_drift']:.3f}</b><extra></extra>",
+                showlegend=(i == 0), name="Flattened English Gloss",
+            )
+        )
+
+        # Sister-culture tight empathy cluster around each Indian hub
+        for j, sib in enumerate(b["soul_siblings"]):
+            s_ang = ang + (j - 1) * 0.19
+            sr = 0.98
+            sx, sy = sr * math.cos(s_ang), sr * math.sin(s_ang)
+            fig.add_trace(
+                go.Scatter(
+                    x=[hx, sx], y=[hy, sy], mode="lines",
+                    line=dict(color="rgba(15, 118, 110, 0.55)", width=1.6),
+                    hoverinfo="skip", showlegend=(i == 0 and j == 0), name="Cultural Empathy Bridge",
+                )
+            )
+            fig.add_trace(
+                go.Scatter(
+                    x=[sx], y=[sy], mode="markers+text",
+                    marker=dict(size=10.5, color="#0F766E", line=dict(width=1.2, color="#FFFFFF")),
+                    text=[sib["term"]],
+                    textposition="middle center" if False else "top center",
+                    textfont=dict(size=8.5, color="#115E59"),
+                    hovertemplate=f"<b>{sib['term']} ({sib['native']})</b> · {sib['culture']}<br>Resonance with {b['romanized']}: <b>{sib['resonance']:.0%}</b><br>{sib['nuance']}<extra></extra>",
+                    showlegend=(i == 0 and j == 0), name="Global Soul-Sibling",
+                )
+            )
+
+        # Indian hub node
+        fig.add_trace(
+            go.Scatter(
+                x=[hx], y=[hy], mode="markers+text",
+                marker=dict(size=15, color="#18181B", line=dict(width=2, color="#FAF9F6")),
+                text=[f"{b['romanized']}"],
+                textposition="bottom center",
+                textfont=dict(size=9.8, color="#18181B"),
+                hovertemplate=f"<b>{b['romanized']} ({b['native_script']})</b> · {b['indian_language']}<br>{b['indian_essence']}<extra></extra>",
+                showlegend=(i == 0), name="Indian Concept Hub",
+            )
+        )
+
+    fig.update_layout(
+        height=580,
+        margin=dict(l=20, r=20, t=38, b=20),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family="Inter, sans-serif", color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5, font=dict(size=10.5)),
+        xaxis=dict(range=[-1.78, 1.78], visible=False),
+        yaxis=dict(range=[-1.75, 1.75], visible=False, scaleanchor="x", scaleratio=1),
+    )
+    return fig
+
+
 def main() -> None:
     try:
         data = load_benchmarks()
@@ -932,11 +1307,12 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    tab1, tab2, tab3, tab4 = st.tabs([
-        "1 · Semantic Telephone & Triangle Lab",
-        "2 · Live Tokenization Tax X-Ray",
-        "3 · Cross-Lingual Atlas & 2025–2026 Context",
-        "4 · Formal Math, Transparency & Export",
+    tab1, tab2, tab_bridges, tab3, tab4 = st.tabs([
+        "1 · Semantic Telephone Lab",
+        "2 · Tokenization X-Ray",
+        "3 · Cultural Bridges",
+        "4 · Cross-Lingual Atlas",
+        "5 · Formal Math & Export",
     ])
 
     # ═════════════════════════════════════════════════════════════════════════
@@ -1191,7 +1567,125 @@ def main() -> None:
         )
 
     # ═════════════════════════════════════════════════════════════════════════
-    # TAB 3 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
+    # TAB 3 — THE UNIVERSAL CULTURAL BRIDGE (CROSS-CULTURAL EMPATHY MAP)
+    # ═════════════════════════════════════════════════════════════════════════
+    with tab_bridges:
+        try:
+            bridges_data = load_cultural_bridges()
+            bridges = bridges_data["bridges"]
+        except Exception as exc:
+            st.error(f"Could not load cultural bridges dataset: {exc}")
+            bridges = []
+
+        if bridges:
+            bridge_map = {b["id"]: b for b in bridges}
+            st.markdown('<div class="sec-h">The Universal Cultural Bridge</div>', unsafe_allow_html=True)
+            st.markdown(
+                '<div class="bridge-lead">'
+                'When an Indian word fails to translate cleanly into English, it is rarely because the feeling is foreign to humanity. '
+                'More often, English simply lacks a vessel for it — while cultures from <b>Japan, Wales, Germany, Portugal, Greece, '
+                'Korea, Sweden, Spain, Finland, and South Africa</b> hold an exact emotional twin. '
+                'Here we map where English flattens meaning, and where sister cultures recognize it instinctively.'
+                '</div>',
+                unsafe_allow_html=True,
+            )
+
+            bc1, bc2 = st.columns([1.65, 1.1])
+            with bc1:
+                sel_bridge_id = st.selectbox(
+                    "Select an Untranslatable Indian Concept",
+                    options=list(bridge_map.keys()),
+                    format_func=lambda bid: (
+                        f"{bridge_map[bid]['indian_language']} · {bridge_map[bid]['romanized']} "
+                        f"({bridge_map[bid]['native_script']})  ↔  "
+                        + " · ".join(s["term"] for s in bridge_map[bid]["soul_siblings"])
+                    ),
+                    index=0,
+                    key="bridge_select",
+                )
+            with bc2:
+                bridge_view = st.radio(
+                    "Map View",
+                    options=["Focused Radial Empathy Network", "Global Constellation (All 9 Bridges)"],
+                    horizontal=False,
+                    key="bridge_view_radio",
+                )
+
+            ab = bridge_map[sel_bridge_id]
+            radial_fig = _build_cultural_bridge_radial_fig(bridges, ab, bridge_view)
+            st.plotly_chart(radial_fig, **_fw(st.plotly_chart), config={"displayModeBar": False})
+
+            # Side-by-side human contrast: English flattening vs Sister-culture empathy
+            sib_cards_html = []
+            for sib in ab["soul_siblings"]:
+                sib_cards_html.append(
+                    f'<div class="bridge-sibling-card">'
+                    f'<div class="lit-venue">{html.escape(sib["culture"])} · {html.escape(sib["region"])}</div>'
+                    f'<div class="bridge-sib-native">{html.escape(sib["native"])}</div>'
+                    f'<div class="bridge-sib-term">{html.escape(sib["term"])}</div>'
+                    f'<span class="bridge-res-badge">Resonance: {int(round(sib["resonance"] * 100))}%</span>'
+                    f'<p style="font-size:0.81rem;line-height:1.45;color:#44403C;margin:0.5rem 0 0 0;">{html.escape(sib["nuance"])}</p>'
+                    f'</div>'
+                )
+
+            st.markdown(
+                f"""
+<div class="bridge-split">
+  <div class="bridge-loss-card">
+    <div class="bridge-loss-title">What Western English Flattens It Into (High Drift)</div>
+    <div class="bridge-gloss">“{html.escape(ab["english_flattened_gloss"])}”</div>
+    <span class="tag-pill" style="color:#9A3412;border-color:#FDBA74;background:#FFFFFF;">Drift Score: {ab["english_drift"]:.3f}</span>
+    <p style="font-size:0.85rem;line-height:1.52;color:#44403C;margin:0.65rem 0 0.5rem 0;">{html.escape(ab["what_english_erases"])}</p>
+    <p style="font-size:0.80rem;line-height:1.45;color:#78716C;margin:0;"><b>{html.escape(ab["indian_language"])} essence ({html.escape(ab["native_script"])}):</b> {html.escape(ab["indian_essence"])}</p>
+  </div>
+  <div>
+    <div class="bridge-loss-title" style="color:#0F766E;">What Sister World Cultures Understand Instinctively</div>
+    <div class="bridge-siblings-wrap">{"".join(sib_cards_html)}</div>
+  </div>
+</div>
+<div class="bridge-truth">
+  <b>Shared Human Bridge:</b> “{html.escape(ab["shared_human_truth"])}”
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+            # Scannable compendium of all 9 bridges
+            st.markdown('<div class="sec-h">Complete 9-Language Empathy Compendium</div>', unsafe_allow_html=True)
+            mini_cards = []
+            for b in bridges:
+                chain = " ↔ ".join(f"{s['term']}" for s in b["soul_siblings"])
+                mini_cards.append(
+                    f'<div class="bridge-mini-card">'
+                    f'<div class="lit-venue">{html.escape(b["indian_language"])} · {html.escape(b["domain"])}</div>'
+                    f'<div style="font-size:1.05rem;font-weight:700;color:#18181B;margin-top:0.2rem;">{html.escape(b["romanized"])} <span style="font-weight:500;color:#78716C;">({html.escape(b["native_script"])})</span></div>'
+                    f'<div style="font-size:0.78rem;color:#C2410C;margin-top:0.2rem;">EN flattens → “{html.escape(b["english_flattened_gloss"])}” ({b["english_drift"]:.2f})</div>'
+                    f'<div class="bridge-mini-chain">↔ {html.escape(chain)}</div>'
+                    f'</div>'
+                )
+            st.markdown(f'<div class="bridge-compendium-grid">{"".join(mini_cards)}</div>', unsafe_allow_html=True)
+
+            b_csv, b_json, _ = build_bridges_export_payloads()
+            bd1, bd2 = st.columns(2)
+            with bd1:
+                st.download_button(
+                    "Export Cultural Bridges (CSV)",
+                    data=b_csv,
+                    file_name="universal_cultural_bridges.csv",
+                    mime="text/csv",
+                    **_fw(st.download_button),
+                )
+            with bd2:
+                st.download_button(
+                    "Export Cultural Bridges (JSON)",
+                    data=b_json,
+                    file_name="universal_cultural_bridges.json",
+                    mime="application/json",
+                    **_fw(st.download_button),
+                )
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # TAB 4 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
     # ═════════════════════════════════════════════════════════════════════════
     with tab3:
         atlas_model = st.selectbox(

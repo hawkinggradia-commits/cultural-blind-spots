@@ -1,0 +1,377 @@
+{
+  "schema_version": "1.0",
+  "title": "The Universal Cultural Bridge — Cross-Cultural Empathy Map",
+  "author": "Somesh Santosh Hadimani",
+  "provenance": "Curated cross-cultural conceptual alignments connecting untranslatable Indian words across 9 languages to resonant sister-culture concepts worldwide, contrasted against reductive English gloss drift.",
+  "bridges": [
+    {
+      "id": "kn_ooru",
+      "indian_language": "Kannada",
+      "native_script": "ಊರು",
+      "romanized": "Ooru",
+      "domain": "Belonging & Ancestral Place",
+      "indian_essence": "The ancestral village where your grandparents are remembered by name, where monsoon soil holds family stories, and where you never have to explain who you belong to.",
+      "english_flattened_gloss": "village / hometown",
+      "english_drift": 0.812,
+      "what_english_erases": "English treats place as a dot on a municipal map or postal address, stripping away generational memory, living kinship, and the ache of rooted belonging.",
+      "shared_human_truth": "Across continents, humans know a home-place is not a coordinate — it is a living web of memory, soil, and unconditional recognition.",
+      "soul_siblings": [
+        {
+          "culture": "Japanese",
+          "language": "Japanese",
+          "term": "Furusato",
+          "native": "故郷",
+          "region": "East Asia",
+          "resonance": 0.92,
+          "nuance": "The spiritual hometown of childhood memory, seasonal sounds, and ancestral warmth that stays inside you wherever you migrate."
+        },
+        {
+          "culture": "Welsh",
+          "language": "Welsh",
+          "term": "Hiraeth",
+          "native": "Hiraeth",
+          "region": "Northern Europe",
+          "resonance": 0.87,
+          "nuance": "A tender homesickness tinged with longing for a place, era, or belonging that can never fully be returned to as it once was."
+        },
+        {
+          "culture": "German",
+          "language": "German",
+          "term": "Heimat",
+          "native": "Heimat",
+          "region": "Central Europe",
+          "resonance": 0.89,
+          "nuance": "The emotional refuge where dialect, landscape, food, and childhood familiarity fuse into effortless safety and identity."
+        }
+      ]
+    },
+    {
+      "id": "hi_viraha",
+      "indian_language": "Hindi",
+      "native_script": "विरह",
+      "romanized": "Viraha",
+      "domain": "Longing & Aesthetic Love",
+      "indian_essence": "The realization and deepening of love through separation — celebrated in Bhakti poetry and Hindustani classical ragas as a luminous fire rather than mere sadness.",
+      "english_flattened_gloss": "separation / loneliness",
+      "english_drift": 0.844,
+      "what_english_erases": "English frames distance as clinical absence or a breakup problem to fix, erasing the poetic dignity of longing that clarifies what we truly cherish.",
+      "shared_human_truth": "Absence does not cancel love — across world literatures, separation becomes the very mirror in which love recognizes its own depth.",
+      "soul_siblings": [
+        {
+          "culture": "Portuguese",
+          "language": "Portuguese",
+          "term": "Saudade",
+          "native": "Saudade",
+          "region": "Iberia & Brazil",
+          "resonance": 0.94,
+          "nuance": "A bittersweet ache for someone or something absent that you love deeply — carrying both sorrow and gratitude that it existed."
+        },
+        {
+          "culture": "Japanese",
+          "language": "Japanese",
+          "term": "Mono no aware",
+          "native": "物の哀れ",
+          "region": "East Asia",
+          "resonance": 0.86,
+          "nuance": "A gentle, poignant awareness of impermanence — cherishing beauty precisely because every meeting must eventually pass."
+        },
+        {
+          "culture": "Persian / Arabic",
+          "language": "Arabic",
+          "term": "Hijr",
+          "native": "هجر",
+          "region": "West Asia",
+          "resonance": 0.91,
+          "nuance": "The Sufi poetic state of loving separation from the beloved, transforming distance into spiritual devotion and verse."
+        }
+      ]
+    },
+    {
+      "id": "pa_chardi_kala",
+      "indian_language": "Punjabi",
+      "native_script": "ਚੜ੍ਹਦੀ ਕਲਾ",
+      "romanized": "Chardi Kala",
+      "domain": "Resilience & Moral Courage",
+      "indian_essence": "Relentless, ascending moral optimism in the face of adversity — a disciplined Sikh spiritual posture that refuses despair and serves others with joy.",
+      "english_flattened_gloss": "positive spirit / good mood",
+      "english_drift": 0.868,
+      "what_english_erases": "English trivializes fierce ethical resilience into 'good vibes' or toxic positivity, stripping away the hard-won courage built through collective hardship.",
+      "shared_human_truth": "Enduring cultures refuse to equate optimism with naivety — true hope is disciplined, communal defiance standing upright inside the storm.",
+      "soul_siblings": [
+        {
+          "culture": "Japanese",
+          "language": "Japanese",
+          "term": "Ganbaru",
+          "native": "頑張る",
+          "region": "East Asia",
+          "resonance": 0.89,
+          "nuance": "Steadfast perseverance — giving your quiet, determined best through difficult trials without surrendering dignity."
+        },
+        {
+          "culture": "South African",
+          "language": "Zulu / Xhosa",
+          "term": "Ubuntu",
+          "native": "Ubuntu",
+          "region": "Southern Africa",
+          "resonance": 0.88,
+          "nuance": "'I am because we are' — the moral strength and humanity sustained through shared community care during hard times."
+        },
+        {
+          "culture": "Finnish",
+          "language": "Finnish",
+          "term": "Sisu",
+          "native": "Sisu",
+          "region": "Northern Europe",
+          "resonance": 0.91,
+          "nuance": "Quiet, resolute grit and inner fortitude summoned when ordinary willpower runs out."
+        }
+      ]
+    },
+    {
+      "id": "ta_virundhombal",
+      "indian_language": "Tamil",
+      "native_script": "விருந்தோம்பல்",
+      "romanized": "Virundhombal",
+      "domain": "Sacred Hospitality",
+      "indian_essence": "The sacred, unhurried joy of welcoming even an unknown traveler as a cherished guest — celebrated for two millennia in Sangam poetry and the Thirukkural.",
+      "english_flattened_gloss": "hospitality",
+      "english_drift": 0.871,
+      "what_english_erases": "Modern English has commercialized 'hospitality' into the hotel-and-catering industry, draining away its moral duty to honor a stranger with equal grace.",
+      "shared_human_truth": "From Mediterranean coasts to desert tents and South Indian courtyards, welcoming a stranger has always been a measure of civilization itself.",
+      "soul_siblings": [
+        {
+          "culture": "Greek",
+          "language": "Greek",
+          "term": "Philoxenia",
+          "native": "Φιλοξενία",
+          "region": "Southern Europe",
+          "resonance": 0.95,
+          "nuance": "Literally 'love of the stranger' — the ancient Greek sacred obligation to shelter, feed, and honor a traveler without suspicion."
+        },
+        {
+          "culture": "Arabic",
+          "language": "Arabic",
+          "term": "Karam",
+          "native": "كرم",
+          "region": "Middle East & North Africa",
+          "resonance": 0.93,
+          "nuance": "Noble, uncalculated generosity at the threshold — offering your finest table and warmth before asking anything in return."
+        },
+        {
+          "culture": "Hawaiian",
+          "language": "Hawaiian",
+          "term": "Hoʻokipa",
+          "native": "Hoʻokipa",
+          "region": "Polynesia",
+          "resonance": 0.89,
+          "nuance": "Wholehearted welcoming that treats newcomers as honored family, making guests genuinely feel at home."
+        }
+      ]
+    },
+    {
+      "id": "mr_jivhala",
+      "indian_language": "Marathi",
+      "native_script": "जिव्हाळा",
+      "romanized": "Jivhala",
+      "domain": "Deep Relational Warmth",
+      "indian_essence": "Derived from 'jiv' (life-force) — deep, soulful affection and quiet concern that makes another person feel genuinely seen, safe, and emotionally sheltered.",
+      "english_flattened_gloss": "affection / fondness",
+      "english_drift": 0.829,
+      "what_english_erases": "English separates 'love' (grand/romantic) from 'affection' (mild/polite), leaving no single word for the steady, nourishing closeness of chosen family.",
+      "shared_human_truth": "Across cultures, our deepest bonds are built neither in passion nor formality, but in quiet, enduring tenderness woven through daily life.",
+      "soul_siblings": [
+        {
+          "culture": "Korean",
+          "language": "Korean",
+          "term": "Jeong",
+          "native": "정",
+          "region": "East Asia",
+          "resonance": 0.94,
+          "nuance": "An invisible, sticky bond of affection, loyalty, and shared vulnerability forged patiently through time, meals, and care."
+        },
+        {
+          "culture": "Danish",
+          "language": "Danish",
+          "term": "Hygge",
+          "native": "Hygge",
+          "region": "Northern Europe",
+          "resonance": 0.85,
+          "nuance": "Warm, unpretentious togetherness and emotional coziness where guardedness softens and people simply feel safe together."
+        },
+        {
+          "culture": "Filipino",
+          "language": "Tagalog",
+          "term": "Malasakit",
+          "native": "Malasakit",
+          "region": "Southeast Asia",
+          "resonance": 0.91,
+          "nuance": "Selfless, heartfelt concern that steps into another person's hardship as if it were your very own."
+        }
+      ]
+    },
+    {
+      "id": "bn_adda",
+      "indian_language": "Bengali",
+      "native_script": "আড্ডা",
+      "romanized": "Adda",
+      "domain": "Civic Fellowship & Ideas",
+      "indian_essence": "An unhurried intellectual gathering of spirited debate, poetry, politics, humor, and tea — the living salon behind Rabindranath Tagore and Satyajit Ray.",
+      "english_flattened_gloss": "idle chat / hangout",
+      "english_drift": 0.924,
+      "what_english_erases": "Productivity-focused English labels unmonetized conversation 'idle' or 'small talk,' dismissing a foundational engine of civic imagination and friendship.",
+      "shared_human_truth": "Some of humanity's sharpest ideas and truest friendships emerge only when the clock stops and people linger simply to think and laugh together.",
+      "soul_siblings": [
+        {
+          "culture": "Swedish",
+          "language": "Swedish",
+          "term": "Fika",
+          "native": "Fika",
+          "region": "Northern Europe",
+          "resonance": 0.88,
+          "nuance": "A deliberate, cherished pause for coffee and unhurried conversation that equalizes hierarchies and restores human connection."
+        },
+        {
+          "culture": "Spanish",
+          "language": "Spanish",
+          "term": "Sobremesa",
+          "native": "Sobremesa",
+          "region": "Iberia & Latin America",
+          "resonance": 0.93,
+          "nuance": "The golden hour after a shared meal when plates stay untouched and everyone lingers to debate, laugh, and savor company."
+        },
+        {
+          "culture": "Irish",
+          "language": "Irish / Hiberno-English",
+          "term": "Craic & Comhrá",
+          "native": "Comhrá",
+          "region": "Western Europe",
+          "resonance": 0.89,
+          "nuance": "Sparkling, warm-hearted storytelling, wit, and lively conversation shared among friends and strangers alike."
+        }
+      ]
+    },
+    {
+      "id": "te_mamakaram",
+      "indian_language": "Telugu",
+      "native_script": "మమకారం",
+      "romanized": "Mamakaram",
+      "domain": "Parental & Kinship Care",
+      "indian_essence": "Literally 'the feeling of mine-ness' — the unmistakable tug of nurturing tenderness that shelters loved ones unconditionally without keeping score.",
+      "english_flattened_gloss": "attachment",
+      "english_drift": 0.856,
+      "what_english_erases": "Modern English psychology often casts 'attachment' as clingy or anxious, inverting the luminous warmth of caregiving pride and family devotion.",
+      "shared_human_truth": "To feel someone's joy and vulnerability as your own is not possessiveness — it is the bedrock of human caregiving.",
+      "soul_siblings": [
+        {
+          "culture": "Turkish",
+          "language": "Turkish",
+          "term": "Şefkat",
+          "native": "Şefkat",
+          "region": "West Asia & Europe",
+          "resonance": 0.91,
+          "nuance": "Protective, tender mercy and gentle parental compassion that cushions loved ones from harm."
+        },
+        {
+          "culture": "Hawaiian",
+          "language": "Hawaiian",
+          "term": "ʻOhana",
+          "native": "ʻOhana",
+          "region": "Polynesia",
+          "resonance": 0.90,
+          "nuance": "A circle of deep kinship — by blood or chosen bond — meaning nobody is ever left behind or forgotten."
+        },
+        {
+          "culture": "Yiddish",
+          "language": "Yiddish",
+          "term": "Naches",
+          "native": "נחת",
+          "region": "Ashkenazi Heritage",
+          "resonance": 0.88,
+          "nuance": "The overflowing, selfless warmth and pride felt when witnessing someone you love flourish."
+        }
+      ]
+    },
+    {
+      "id": "ml_gathikedu",
+      "indian_language": "Malayalam",
+      "native_script": "ഗതികേട്",
+      "romanized": "Gathikedu",
+      "domain": "Wry Resilience & Pathos",
+      "indian_essence": "Poignant, ironic helplessness when every honorable door closes at once — voiced in Kerala with equal parts grief, honesty, and dark humor.",
+      "english_flattened_gloss": "bad situation",
+      "english_drift": 0.882,
+      "what_english_erases": "English reduces lived tragicomic dignity to a flat managerial status report ('bad situation'), missing the cathartic humor that helps people survive.",
+      "shared_human_truth": "Naming life's inescapable absurdities with gentle irony is a universal human way of keeping dignity intact when luck runs out.",
+      "soul_siblings": [
+        {
+          "culture": "Japanese",
+          "language": "Japanese",
+          "term": "Shikata ga nai",
+          "native": "仕方がない",
+          "region": "East Asia",
+          "resonance": 0.89,
+          "nuance": "Composed acceptance of what cannot be changed — acknowledging helplessness without abandoning grace or resilience."
+        },
+        {
+          "culture": "Yiddish",
+          "language": "Yiddish",
+          "term": "Tsuris",
+          "native": "צרות",
+          "region": "Ashkenazi Heritage",
+          "resonance": 0.88,
+          "nuance": "Layered woes and exasperating troubles expressed with knowing sigh, solidarity, and wry gallows humor."
+        },
+        {
+          "culture": "Spanish / Portuguese",
+          "language": "Portuguese",
+          "term": "Desasosiego",
+          "native": "Desasosiego",
+          "region": "Iberia & Latin America",
+          "resonance": 0.86,
+          "nuance": "Restless existential disquiet when circumstance leaves the spirit cornered and searching for air."
+        }
+      ]
+    },
+    {
+      "id": "gu_aparigraha",
+      "indian_language": "Gujarati",
+      "native_script": "અપરિગ્રહ",
+      "romanized": "Aparigraha",
+      "domain": "Ecological Restraint & Freedom",
+      "indian_essence": "The Jain and Gandhian ethical discipline of voluntary simplicity and non-hoarding — taking only what sustains life so the earth and community breathe freely.",
+      "english_flattened_gloss": "non-possession",
+      "english_drift": 0.841,
+      "what_english_erases": "Translated literally with a negative prefix, English makes active ecological freedom sound like passive deprivation or involuntary poverty.",
+      "shared_human_truth": "Wisdom traditions worldwide teach that having 'just enough' is not scarcity — it is liberation from excess and care for our shared earth.",
+      "soul_siblings": [
+        {
+          "culture": "Japanese",
+          "language": "Japanese",
+          "term": "Mottainai",
+          "native": "もったいない",
+          "region": "East Asia",
+          "resonance": 0.91,
+          "nuance": "Reverent regret toward waste — honoring the embedded labor, spirit, and finite life inside every object and meal."
+        },
+        {
+          "culture": "Swedish",
+          "language": "Swedish",
+          "term": "Lagom",
+          "native": "Lagom",
+          "region": "Northern Europe",
+          "resonance": 0.87,
+          "nuance": "'Not too little, not too much' — mindful sufficiency and social balance leaving enough for everyone else."
+        },
+        {
+          "culture": "Andean (Quechua)",
+          "language": "Quechua",
+          "term": "Sumak Kawsay",
+          "native": "Sumak Kawsay",
+          "region": "South America",
+          "resonance": 0.89,
+          "nuance": "'Good living' in reciprocal harmony with community and nature rather than endless material accumulation."
+        }
+      ]
+    }
+  ]
+}

@@ -24,6 +24,7 @@ from sklearn.decomposition import PCA
 
 ROOT = Path(__file__).resolve().parent
 DATA_FILE = ROOT / "data" / "indic_cultural_benchmarks.json"
+BRIDGES_FILE = ROOT / "data" / "cultural_bridges.json"
 
 SCRIPT_RANGES = [
     ("Kannada", 0x0C80, 0x0CFF, 5.38),
@@ -293,4 +294,41 @@ def build_export_payloads(model_key: str) -> Tuple[bytes, bytes, pd.DataFrame]:
         "records": df.to_dict(orient="records"),
     }
     json_bytes = json.dumps(json_obj, ensure_ascii=False, indent=2).encode("utf-8")
+    return csv_bytes, json_bytes, df
+
+
+@st.cache_resource(show_spinner=False)
+def load_cultural_bridges() -> dict:
+    """Load the offline Universal Cultural Bridge dataset once per process."""
+    if not BRIDGES_FILE.exists():
+        raise FileNotFoundError("data/cultural_bridges.json not found.")
+    with BRIDGES_FILE.open(encoding="utf-8") as f:
+        return json.load(f)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def build_bridges_export_payloads() -> Tuple[bytes, bytes, pd.DataFrame]:
+    """Return downloadable CSV and JSON payloads for all Universal Cultural Bridges."""
+    data = load_cultural_bridges()
+    rows = []
+    for b in data["bridges"]:
+        for sib in b["soul_siblings"]:
+            rows.append({
+                "Indian Language": b["indian_language"],
+                "Native Term": b["native_script"],
+                "Romanized": b["romanized"],
+                "Domain": b["domain"],
+                "English Flattened Gloss": b["english_flattened_gloss"],
+                "English Drift (1 - cos)": b["english_drift"],
+                "Sister Culture": sib["culture"],
+                "Sister Term": sib["term"],
+                "Sister Native": sib["native"],
+                "Region": sib["region"],
+                "Cultural Resonance": sib["resonance"],
+                "Sister Nuance": sib["nuance"],
+                "Shared Human Truth": b["shared_human_truth"],
+            })
+    df = pd.DataFrame(rows)
+    csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
+    json_bytes = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
     return csv_bytes, json_bytes, df
