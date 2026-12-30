@@ -44,7 +44,7 @@ def _embed_via_hf_api(
         if hf_token:
             headers["Authorization"] = f"Bearer {hf_token}"
 
-        url = f"https://api-inference.huggingface.co/pipeline/feature-extraction/{model_id}"
+        url = f"https://router.huggingface.co/hf-inference/models/{model_id}/pipeline/feature-extraction"
         payload = {"inputs": texts, "options": {"wait_for_model": True}}
 
         response = requests.post(url, headers=headers, json=payload, timeout=60)
@@ -94,12 +94,13 @@ class EmbeddingEngine:
             print("[OK] Backend: local sentence-transformers")
             return
 
-        # Test HF API reachability
-        test = _embed_via_hf_api(["hello"], self.model_name, self.hf_token)
-        if test is not None:
-            self._backend = "hf_api"
-            print("[OK] Backend: Hugging Face Inference API")
-            return
+        # Test HF API reachability only when a token is explicitly supplied
+        if self.hf_token:
+            test = _embed_via_hf_api(["hello"], self.model_name, self.hf_token)
+            if test is not None:
+                self._backend = "hf_api"
+                print("[OK] Backend: Hugging Face Inference API")
+                return
 
         # Absolute fallback — random unit vectors (for demo only)
         self._backend = "random"

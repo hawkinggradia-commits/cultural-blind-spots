@@ -10,7 +10,7 @@
 
 **A rigorous, open-source pipeline that quantifies how Western-centric AI embedding models systematically flatten the cultural depth of Indian language words — using vector mathematics.**
 
-[🚀 **Live Demo →**](https://your-app.streamlit.app) &nbsp;&nbsp;|&nbsp;&nbsp; [📄 **Research Paper →**](#) &nbsp;&nbsp;|&nbsp;&nbsp; [📊 **Dataset →**](cultural_blind_spots/dataset.py)
+[🚀 **Live Demo →**](https://cultural-blind09-spots.streamlit.app) &nbsp;&nbsp;|&nbsp;&nbsp; [📄 **Research Paper →**](roadmap_outputs/research_paper_final.md) &nbsp;&nbsp;|&nbsp;&nbsp; [📊 **Dataset →**](dataset.py)
 
 </div>
 
@@ -169,20 +169,26 @@ This captures how far the model's internal representation drifts from the origin
 
 ### Option 1: Local Python Script
 ```bash
-git clone https://github.com/YOUR_USERNAME/cultural-blind-spots.git
+git clone https://github.com/hawkinggradia-commits/cultural-blind-spots.git
 cd cultural-blind-spots
 
 pip install -r requirements.txt
-python main.py
+streamlit run streamlit_app.py
 
-# Opens: cultural_blind_spots_dashboard.html
+# Optional CLI report generation:
+python main.py
 ```
 
-### Option 2: Streamlit (Live Interactive)
+### Option 2: Streamlit (Interactive 3-Tab Research Auditor)
 ```bash
-pip install streamlit sentence-transformers numpy
+pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
+
+The upgraded Streamlit dashboard runs instantly with zero API keys or PyTorch downloads required:
+- **Tab 1 — Drift Auditor:** 5 Quick Demo Presets (Kannada, Hindi, Tamil, Marathi, Telugu vs. English), Live Custom Audit mode with graceful fallback, 3-card KPI row, interactive Plotly N×N cosine similarity heatmap, and sentence-level drift table.
+- **Tab 2 — Vector Space Geometry:** Interactive 2D PCA projection (`scikit-learn`) with drift vectors, grouped Category Drift Bar Chart (*Literal Phrases* vs. *Cultural Idioms* vs. *Philosophical Terms*), and script subword-fertility diagnostic.
+- **Tab 3 — Methodology & Export:** `st.latex` mathematical definitions (Cosine Similarity, Semantic Drift, Centroid Variance), Tokenization Bias & Limitations note, and one-click CSV/JSON export.
 
 ### CLI Options
 ```bash
@@ -222,7 +228,10 @@ cultural-blind-spots/
 1. Push this repo to GitHub
 2. Go to [share.streamlit.io](https://share.streamlit.io)
 3. Connect repo → select `streamlit_app.py` → Deploy
-4. Share your URL: `https://your-app.streamlit.app`
+4. Share your URL: `https://cultural-blind09-spots.streamlit.app`
+
+### Free 24/7 Keep-Alive Automation
+This repo includes `.github/workflows/keep_alive.yml` and `scripts/wake_app.py` (Playwright headless Chromium, isolated from `requirements.txt` so Streamlit Community Cloud builds stay fast). Every 6 hours (or manually via **Actions → Run workflow**), it checks whether the app is sleeping, clicks the wake-up button if needed, and confirms `[data-testid="stAppViewContainer"]` loads.
 
 ### HuggingFace Spaces
 1. Create a new Space at [huggingface.co/spaces](https://huggingface.co/spaces)
@@ -240,7 +249,7 @@ This project was developed as original undergraduate-level research into **cultu
   title     = {Cultural Blind Spots: Quantifying Semantic Drift in Indian Language AI Embeddings},
   author    = {[Your Name]},
   year      = {2024},
-  url       = {https://github.com/YOUR_USERNAME/cultural-blind-spots},
+  url       = {https://github.com/hawkinggradia-commits/cultural-blind-spots},
   note      = {Open-source research tool}
 }
 ```
