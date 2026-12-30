@@ -145,7 +145,7 @@ def get_hf_token_safely() -> Optional[str]:
     return None
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_benchmark_store() -> dict:
     """Load precomputed dual-model benchmark embeddings and presets once per process."""
     if not BENCHMARK_FILE.exists():
@@ -156,7 +156,7 @@ def load_benchmark_store() -> dict:
         return json.load(f)
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_fallback_projector() -> dict:
     """
     Build a lightweight scikit-learn character n-gram TF-IDF semantic projector
@@ -205,7 +205,7 @@ def load_fallback_projector() -> dict:
     }
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def get_live_encoder_status() -> dict:
     """Detect whether local sentence-transformers or an HF token is configured."""
     has_local_st = False

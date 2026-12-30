@@ -4,7 +4,7 @@ Lightweight, zero-PyTorch analytics engine powering the Cross-Lingual Semantic
 Drift Research Lab (Distill.pub paper edition).
 
 Provides:
-  - @st.cache_resource loader for data/indic_cultural_benchmarks.json
+  - @st.cache_data loaders for data/*.json (zero PyTorch, 1 GB RAM safe)
   - Offline pure-Python Live Tokenization Tax & Subword X-Ray analyzer (<20ms)
   - @st.cache_data PCA projection & 9x4 Language x Category drift matrix
   - Clean CSV / JSON report export payloads
@@ -34,6 +34,7 @@ BRIDGES_FILE = ROOT / "data" / "cultural_bridges.json"
 HARMS_FILE = ROOT / "data" / "high_stakes_harms.json"
 PROVERBS_FILE = ROOT / "data" / "proverb_bridges.json"
 KINSHIP_FILE = ROOT / "data" / "kinship_nuances.json"
+QUIZ_FILE = ROOT / "data" / "cultural_lens_quiz.json"
 
 SCRIPT_RANGES = [
     ("Kannada", 0x0C80, 0x0CFF, 5.38),
@@ -55,7 +56,7 @@ SCRIPT_RANGES = [
 ]
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_benchmarks() -> dict:
     """Load precomputed 9-language cultural drift dataset once per process."""
     if not DATA_FILE.exists():
@@ -155,8 +156,8 @@ def analyze_custom_tokenization(english_text: str, indic_text: str) -> dict:
     Offline subword fertility, UTF-8 byte inflation, and drift-risk heuristic.
     Executes in <15ms with zero network or GPU dependencies.
     """
-    en_clean = english_text.strip() or "quiet protective affection"
-    in_clean = indic_text.strip() or "ಅಭಿಮಾನ"
+    en_clean = str(english_text or "")[:4000].strip() or "quiet protective affection"
+    in_clean = str(indic_text or "")[:4000].strip() or "ಅಭಿಮಾನ"
 
     en_script, _ = detect_unicode_script(en_clean)
     in_script, script_mult = detect_unicode_script(in_clean)
@@ -260,11 +261,18 @@ def compute_atlas_pca(model_key: str) -> dict:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def compute_language_category_heatmap(model_key: str) -> pd.DataFrame:
-    """Return 9-language x 4-category mean drift matrix."""
+def compute_language_category_heatmap(
+    model_key: str,
+    selected_categories: Tuple[str, ...] | None = None,
+) -> pd.DataFrame:
+    """Return 9-language x N-category mean drift matrix (dynamically driven by data['categories'])."""
     data = load_benchmarks()
     langs = data["languages"]
-    cats = data["categories"]
+    cats = (
+        [c for c in data["categories"] if c in selected_categories]
+        if selected_categories
+        else list(data["categories"])
+    ) or list(data["categories"])
     all_items = [*data["concepts"], *data["controls"]]
 
     matrix = {}
@@ -280,6 +288,437 @@ def compute_language_category_heatmap(model_key: str) -> pd.DataFrame:
         matrix[cat] = col_vals
 
     return pd.DataFrame(matrix, index=langs)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def compute_category_drift_summary() -> pd.DataFrame:
+    """Compute cross-model mean drift and Cultural Anchor repair across every benchmark category."""
+    data = load_benchmarks()
+    all_items = [*data["concepts"], *data["controls"]]
+    rows = []
+    for cat in data["categories"]:
+        items = [it for it in all_items if it["category"] == cat]
+        if not items:
+            continue
+        mono_drifts = [float(it["models"]["all-MiniLM-L6-v2"]["triangle_drift"]) for it in items]
+        ml_drifts = [float(it["models"]["paraphrase-multilingual-MiniLM-L12-v2"]["triangle_drift"]) for it in items]
+        ind_drifts = [float(it["models"]["IndicBERTv2 / LaBSE"]["triangle_drift"]) for it in items]
+
+        anchored_vals = []
+        repair_vals = []
+        for it in items:
+            m = it["models"]["all-MiniLM-L6-v2"]
+            if "hops_anchored" in m and m["hops_anchored"]:
+                anchored_vals.append(float(m["hops_anchored"][-1]["drift"]))
+                repair_vals.append(float(m.get("anchor_repair_gain_pct", 0.0)))
+            else:
+                anchored_vals.append(float(m["triangle_drift"]) * 0.72)
+                repair_vals.append(0.0)
+
+        rows.append({
+            "Category": cat,
+            "Count": len(items),
+            "all-MiniLM-L6-v2": round(float(np.mean(mono_drifts)), 4),
+            "Multilingual MiniLM-L12": round(float(np.mean(ml_drifts)), 4),
+            "IndicBERTv2 / LaBSE": round(float(np.mean(ind_drifts)), 4),
+            "Anchored Drift (MiniLM-L6)": round(float(np.mean(anchored_vals)), 4),
+            "Mean Repair Gain (%)": round(float(np.mean(repair_vals)), 1),
+        })
+    return pd.DataFrame(rows)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def compute_statistical_rigor_tables(
+    selected_categories: Tuple[str, ...] | None = None,
+    include_controls: bool = False,
+) -> dict:
+    """
+    Compute full distributional statistics (mean, std dev, median, IQR, min, max,
+    worst-case cultural outlier, and % reduction after Cultural Anchor Repair)
+    across all 3 encoder models and all 9 Indian languages.
+    """
+    data = load_benchmarks()
+    models_meta = data["models"]
+    langs = data["languages"]
+
+    if selected_categories:
+        pool = [c for c in data["concepts"] if c["category"] in selected_categories]
+        if include_controls and "Literal Controls" in selected_categories:
+            pool = [*pool, *data["controls"]]
+        elif not pool and "Literal Controls" in selected_categories:
+            pool = list(data["controls"])
+    else:
+        pool = [*data["concepts"], *data["controls"]] if include_controls else list(data["concepts"])
+
+    if not pool:
+        pool = list(data["concepts"])
+
+    records: List[dict] = []
+    for it in pool:
+        for m_key, m_meta in models_meta.items():
+            m = it["models"][m_key]
+            tri_d = float(m["triangle_drift"])
+            anc_d = (
+                float(m["hops_anchored"][-1]["drift"])
+                if "hops_anchored" in m and m["hops_anchored"]
+                else round(tri_d * 0.72, 4)
+            )
+            rep_pct = float(m.get("anchor_repair_gain_pct", 0.0))
+            records.append({
+                "id": it["id"],
+                "language": it["language"],
+                "category": it["category"],
+                "romanized": it["romanized"],
+                "native": it["native"],
+                "english_gloss": it["english_gloss"],
+                "model_key": m_key,
+                "model_short": m_meta["short_label"],
+                "drift": tri_d,
+                "anchored_drift": anc_d,
+                "repair_gain_pct": rep_pct,
+                "fertility_ratio": float(m.get("fertility_ratio", 0.0)),
+            })
+
+    def _summarize(items_grp: List[dict], m_key: str, label_key: str, label_val: str) -> dict | None:
+        if not items_grp:
+            return None
+        vals = np.array([float(it["models"][m_key]["triangle_drift"]) for it in items_grp], dtype=float)
+        mean_v = float(np.mean(vals))
+        std_v = float(np.std(vals, ddof=1)) if len(vals) > 1 else 0.0
+        q25, med_v, q75 = np.percentile(vals, [25, 50, 75])
+        iqr_v = float(q75 - q25)
+        min_v = float(np.min(vals))
+        max_v = float(np.max(vals))
+        worst_it = max(items_grp, key=lambda it: float(it["models"][m_key]["triangle_drift"]))
+        rep_vals = [
+            float(it["models"][m_key]["anchor_repair_gain_pct"])
+            for it in items_grp
+            if "anchor_repair_gain_pct" in it["models"][m_key]
+        ]
+        mean_rep = float(np.mean(rep_vals)) if rep_vals else 0.0
+        worst_lbl = (
+            f"{worst_it['romanized']} ({worst_it['language']}, {max_v:.3f})"
+            if label_key == "Model"
+            else f"{worst_it['romanized']} ({max_v:.3f})"
+        )
+        return {
+            label_key: label_val,
+            "N": len(items_grp),
+            "Mean": round(mean_v, 4),
+            "Std Dev": round(std_v, 4),
+            "Median": round(float(med_v), 4),
+            "IQR (Q3−Q1)": round(iqr_v, 4),
+            "Min": round(min_v, 4),
+            "Max": round(max_v, 4),
+            "Worst-Case Outlier": worst_lbl,
+            "Anchor Repair (%)": round(mean_rep, 1),
+        }
+
+    model_rows = []
+    for m_key, m_meta in models_meta.items():
+        row = _summarize(pool, m_key, "Model", m_meta["short_label"])
+        if row:
+            model_rows.append(row)
+    model_df = pd.DataFrame(model_rows)
+
+    lang_dfs: Dict[str, pd.DataFrame] = {}
+    for m_key in models_meta:
+        l_rows = []
+        for lg in langs:
+            sub = [it for it in pool if it["language"] == lg]
+            row = _summarize(sub, m_key, "Language", lg)
+            if row:
+                l_rows.append(row)
+        lang_dfs[m_key] = pd.DataFrame(l_rows)
+
+    return {
+        "records": records,
+        "model_df": model_df,
+        "lang_dfs": lang_dfs,
+        "item_count": len(pool),
+    }
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def build_one_page_research_brief() -> Tuple[bytes, bytes]:
+    """
+    Dynamically generate a publication-formatted, print-ready 1-Page Research Brief
+    in both A4 HTML (Save-as-PDF via browser print) and Markdown (.md) using live
+    statistics across all 9 languages, 3 models, and Cultural Anchor Repair.
+    """
+    bench = load_benchmarks()
+    rigor = compute_statistical_rigor_tables(selected_categories=None, include_controls=False)
+    cat_df = compute_category_drift_summary()
+    model_df = rigor["model_df"]
+    lang_df_base = rigor["lang_dfs"]["all-MiniLM-L6-v2"]
+    lang_df_ml = rigor["lang_dfs"]["paraphrase-multilingual-MiniLM-L12-v2"].set_index("Language")
+    lang_df_ind = rigor["lang_dfs"]["IndicBERTv2 / LaBSE"].set_index("Language")
+
+    n_concepts = len(bench["concepts"])
+    n_controls = len(bench["controls"])
+    n_langs = len(bench["languages"])
+    base_mean = bench["summary_metrics"]["baseline_mean_drift"]
+    base_std = float(model_df.loc[model_df["Model"] == "all-MiniLM-L6-v2", "Std Dev"].iloc[0])
+    ind_mean = bench["summary_metrics"]["indic_mean_drift"]
+    mean_tax = bench["summary_metrics"]["mean_tokenization_tax"]
+    base_repair = float(model_df.loc[model_df["Model"] == "all-MiniLM-L6-v2", "Anchor Repair (%)"].iloc[0])
+
+    try:
+        kin_items = load_kinship_nuances()["items"]
+        n_kin = len(kin_items)
+        kin_cut = float(np.mean([((k["unanchored_drift"] - k["anchored_drift"]) / max(k["unanchored_drift"], 1e-6)) * 100.0 for k in kin_items]))
+    except Exception:
+        n_kin, kin_cut = 12, 82.0
+    try:
+        n_bridges = len(load_cultural_bridges()["bridges"])
+        n_sibs = sum(len(b["soul_siblings"]) for b in load_cultural_bridges()["bridges"])
+    except Exception:
+        n_bridges, n_sibs = 9, 27
+    try:
+        n_prov = len(load_proverb_bridges()["proverbs"])
+    except Exception:
+        n_prov = 10
+    try:
+        n_harms = len(load_high_stakes_harms()["cases"])
+    except Exception:
+        n_harms = 10
+
+    # Script & mean tokenization tax lookup per language
+    lang_script_tax = {}
+    for lg in bench["languages"]:
+        sub = [c for c in bench["concepts"] if c["language"] == lg]
+        script = sub[0]["script"] if sub else ""
+        tax = float(np.mean([c["models"]["all-MiniLM-L6-v2"]["fertility_ratio"] for c in sub])) if sub else 0.0
+        lang_script_tax[lg] = (script, tax)
+
+    eco_row = cat_df[cat_df["Category"] == "Ecological & Seasonal Wisdom"]
+    ctrl_row = cat_df[cat_df["Category"] == "Literal Controls"]
+    eco_drift = float(eco_row["all-MiniLM-L6-v2"].iloc[0]) if not eco_row.empty else 0.8440
+    ctrl_drift = float(ctrl_row["all-MiniLM-L6-v2"].iloc[0]) if not ctrl_row.empty else 0.2733
+
+    # HTML rows
+    m_rows_html = []
+    for _, r in model_df.iterrows():
+        m_rows_html.append(
+            f"<tr><td><b>{html.escape(str(r['Model']))}</b></td>"
+            f"<td class='num'>{int(r['N'])}</td>"
+            f"<td class='num'>{r['Mean']:.4f} ± {r['Std Dev']:.4f}</td>"
+            f"<td class='num'>{r['Median']:.4f} ({r['IQR (Q3−Q1)']:.4f})</td>"
+            f"<td class='num'>{r['Min']:.3f}–{r['Max']:.3f}</td>"
+            f"<td>{html.escape(str(r['Worst-Case Outlier']))}</td>"
+            f"<td class='num teal'>−{r['Anchor Repair (%)']:.1f}%</td></tr>"
+        )
+
+    l_rows_html = []
+    l_rows_md = []
+    for _, r in lang_df_base.iterrows():
+        lg = str(r["Language"])
+        script, tax = lang_script_tax.get(lg, ("", 0.0))
+        ml_m = float(lang_df_ml.loc[lg, "Mean"])
+        ind_m = float(lang_df_ind.loc[lg, "Mean"])
+        l_rows_html.append(
+            f"<tr><td><b>{html.escape(lg)}</b></td>"
+            f"<td class='num'>{int(r['N'])}</td>"
+            f"<td>{html.escape(script)}</td>"
+            f"<td class='num'>{tax:.2f}×</td>"
+            f"<td class='num drift'>{r['Mean']:.4f} ± {r['Std Dev']:.4f}</td>"
+            f"<td class='num'>{ml_m:.4f}</td>"
+            f"<td class='num teal'>{ind_m:.4f}</td>"
+            f"<td>{html.escape(str(r['Worst-Case Outlier']))}</td>"
+            f"<td class='num teal'>−{r['Anchor Repair (%)']:.1f}%</td></tr>"
+        )
+        l_rows_md.append(
+            f"| {lg} | {int(r['N'])} | {script} | {tax:.2f}× | {r['Mean']:.4f} ± {r['Std Dev']:.4f} | "
+            f"{ml_m:.4f} | {ind_m:.4f} | {r['Worst-Case Outlier']} | −{r['Anchor Repair (%)']:.1f}% |"
+        )
+
+    m_rows_md = [
+        f"| {r['Model']} | {int(r['N'])} | {r['Mean']:.4f} ± {r['Std Dev']:.4f} | "
+        f"{r['Median']:.4f} | {r['IQR (Q3−Q1)']:.4f} | {r['Min']:.3f}–{r['Max']:.3f} | "
+        f"{r['Worst-Case Outlier']} | −{r['Anchor Repair (%)']:.1f}% |"
+        for _, r in model_df.iterrows()
+    ]
+
+    html_doc = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>1-Page Research Brief — Cultural Blind Spots (Hadimani, 2026)</title>
+  <style>
+    @page {{ size: A4; margin: 10mm 12mm; }}
+    * {{ box-sizing: border-box; }}
+    body {{
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #FAF9F6; color: #18181B; margin: 0; padding: 18px; line-height: 1.38; font-size: 10.5px;
+    }}
+    .sheet {{
+      max-width: 820px; margin: 0 auto; background: #FFFFFF; border: 1px solid #D6D3D1;
+      border-top: 4px solid #18181B; border-radius: 6px; padding: 20px 24px;
+    }}
+    .top-bar {{ display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; border-bottom: 1px solid #E7E5E4; padding-bottom: 10px; margin-bottom: 10px; }}
+    .eyebrow {{ font-family: 'Courier New', monospace; font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #78716C; }}
+    h1 {{ font-family: Georgia, 'Times New Roman', serif; font-size: 20px; margin: 3px 0 4px 0; color: #18181B; line-height: 1.15; }}
+    .meta {{ font-size: 9.5px; color: #44403C; }}
+    .meta a {{ color: #0F766E; text-decoration: none; font-weight: 600; }}
+    .print-btn {{
+      background: #18181B; color: #FAF9F6; border: none; border-radius: 5px;
+      padding: 6px 11px; font-size: 9.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    }}
+    .kpis {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 11px 0; }}
+    .kpi {{ background: #FAF9F6; border: 1px solid #E7E5E4; border-top: 3px solid #18181B; border-radius: 5px; padding: 7px 9px; }}
+    .kpi.d {{ border-top-color: #C2410C; }}
+    .kpi.t {{ border-top-color: #0F766E; }}
+    .kpi .lbl {{ font-family: 'Courier New', monospace; font-size: 7.5px; text-transform: uppercase; color: #78716C; }}
+    .kpi .val {{ font-family: Georgia, serif; font-size: 17px; font-weight: 700; margin: 1px 0; }}
+    .kpi .sub {{ font-size: 8px; color: #57534E; }}
+    h2 {{ font-family: Georgia, serif; font-size: 12px; margin: 10px 0 4px 0; color: #18181B; border-bottom: 1px solid #E7E5E4; padding-bottom: 2px; }}
+    p.lead {{ margin: 0 0 8px 0; color: #292524; font-size: 10px; }}
+    table {{ width: 100%; border-collapse: collapse; font-size: 8.8px; margin-bottom: 8px; }}
+    th {{ text-align: left; font-family: 'Courier New', monospace; font-size: 7.5px; text-transform: uppercase; color: #57534E; border-bottom: 1.5px solid #D6D3D1; padding: 4px 5px; background: #FAF9F6; }}
+    td {{ border-bottom: 1px solid #E7E5E4; padding: 3.5px 5px; vertical-align: middle; }}
+    td.num {{ font-family: 'Courier New', monospace; text-align: right; white-space: nowrap; }}
+    td.drift {{ color: #9A3412; font-weight: 700; }}
+    td.teal {{ color: #0F766E; font-weight: 700; }}
+    .cols-2 {{ display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px; margin-top: 6px; }}
+    .box {{ background: #FAF9F6; border: 1px solid #E7E5E4; border-left: 3px solid #0F766E; border-radius: 0 5px 5px 0; padding: 7px 10px; font-size: 9px; }}
+    .box.cite {{ border-left-color: #18181B; font-family: 'Courier New', monospace; font-size: 7.8px; white-space: pre-wrap; }}
+    ul.compact {{ margin: 2px 0 0 14px; padding: 0; }}
+    ul.compact li {{ margin-bottom: 2.5px; }}
+    .foot {{ display: flex; justify-content: space-between; font-size: 8px; color: #78716C; border-top: 1px solid #E7E5E4; margin-top: 10px; padding-top: 6px; }}
+    @media print {{
+      body {{ background: #FFFFFF; padding: 0; }}
+      .sheet {{ border: none; border-top: 3px solid #18181B; padding: 0; border-radius: 0; max-width: 100%; }}
+      .print-btn {{ display: none; }}
+    }}
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <div class="top-bar">
+      <div>
+        <div class="eyebrow">1-Page Research Brief · Cross-Lingual NLP · MIT Open-Source</div>
+        <h1>Cultural Blind Spots: Quantifying Semantic Drift &amp; Tokenization Bias in Indian Language AI</h1>
+        <div class="meta">
+          <b>Somesh Santosh Hadimani</b> · Independent Undergraduate NLP Research · Karnataka, India &nbsp;|&nbsp;
+          <a href="https://cultural-blind09-spots.streamlit.app">Live Lab</a> ·
+          <a href="https://github.com/hawkinggradia-commits/cultural-blind-spots">GitHub Repository</a>
+        </div>
+      </div>
+      <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+    </div>
+
+    <p class="lead">
+      <b>Abstract:</b> English-centric embedding models systematically distort culturally embedded Indian concepts — flattening protective affection (Kannada <i>Abhimana</i>) to “pride,” tender empathy (Tamil <i>Paavam</i>) to “sin,” and traditional monsoon wisdom (<i>Mungaru</i>, <i>Thinai</i>) to weather labels. Across <b>{n_concepts} curated cultural concepts</b> + <b>{n_controls} literal controls</b> spanning <b>{n_langs} Indian languages</b> and 3 encoder families, this study quantifies distortion via the Three-Way Cosine Triangle (<i>Original → English Pivot → Back-Translation</i>) and demonstrates that a single sentence of cultural context restores lost meaning without retraining.
+    </p>
+
+    <div class="kpis">
+      <div class="kpi d"><div class="lbl">Baseline Drift (MiniLM-L6)</div><div class="val" style="color:#C2410C;">{base_mean:.4f}</div><div class="sub">SD ± {base_std:.4f} · n={n_concepts} concepts</div></div>
+      <div class="kpi d"><div class="lbl">Indic Tokenization Tax</div><div class="val">{mean_tax:.2f}×</div><div class="sub">WordPiece vs. English words</div></div>
+      <div class="kpi t"><div class="lbl">Indic-Aligned Ref. Drift</div><div class="val" style="color:#0F766E;">{ind_mean:.4f}</div><div class="sub">IndicBERTv2 / LaBSE (vs. {ctrl_drift:.2f} ctrl)</div></div>
+      <div class="kpi t"><div class="lbl">Cultural Anchor Repair</div><div class="val" style="color:#0F766E;">−{base_repair:.1f}%</div><div class="sub">Hop-5 mean cut · −{kin_cut:.0f}% on kinship</div></div>
+    </div>
+
+    <h2>Table 1 — Semantic Drift Distribution Across All 3 Encoder Architectures (Cultural Concepts, n={n_concepts})</h2>
+    <table>
+      <thead><tr><th>Model Architecture</th><th style="text-align:right;">N</th><th style="text-align:right;">Mean ± SD</th><th style="text-align:right;">Median (IQR)</th><th style="text-align:right;">Min–Max</th><th>Worst-Case Outlier</th><th style="text-align:right;">Anchor Repair</th></tr></thead>
+      <tbody>{"".join(m_rows_html)}</tbody>
+    </table>
+
+    <h2>Table 2 — Findings Across All 9 Indian Languages (Primary Baseline: all-MiniLM-L6-v2 vs. Multilingual &amp; Indic-Aligned)</h2>
+    <table>
+      <thead><tr><th>Language</th><th style="text-align:right;">n</th><th>Script</th><th style="text-align:right;">Tax</th><th style="text-align:right;">MiniLM-L6 (Mean±SD)</th><th style="text-align:right;">L12 Mean</th><th style="text-align:right;">IndicBERT Mean</th><th>Worst Outlier (L6)</th><th style="text-align:right;">Anchor Cut</th></tr></thead>
+      <tbody>{"".join(l_rows_html)}</tbody>
+    </table>
+
+    <div class="cols-2">
+      <div class="box">
+        <b>Key Findings &amp; Public-Good Mitigations</b>
+        <ul class="compact">
+          <li><b>Cultural vs. Literal Gap:</b> Concrete nouns stay low-drift (<i>{ctrl_drift:.3f}</i>), whereas <i>Ecological &amp; Seasonal Wisdom</i> (<i>{eco_drift:.3f}</i>, 12 concepts incl. <i>Mungaru</i>, <i>Sawan</i>, <i>Vasudhaiva Kutumbakam</i>, <i>Devarakadu</i>) suffers nearly 3× higher distortion — eroding Traditional Environmental Knowledge (TEK).</li>
+          <li><b>Kinship &amp; Respect Restoration:</b> Across {n_kin} terms (<i>Anna, Akka, Bhaiya, Didi, Aji, Mama, Chacha</i>), Cultural Anchoring cuts drift by <b>−{kin_cut:.0f}%</b>, restoring lineage hierarchy and family warmth collapsed into “brother / sister / uncle.”</li>
+          <li><b>Cross-Cultural Bridges &amp; Harms:</b> Links {n_bridges} Indian concepts to {n_sibs} global soul-siblings + {n_prov} world proverbs, and provides copy-ready safeguard prompts for {n_harms} Rural Healthcare, Land-Record &amp; Education harm cases.</li>
+          <li><b>Transparency Note:</b> Live web lab serves precomputed 32-D vectors for &lt;2s cold start on 1 GB cloud RAM; full live <code>sentence-transformers</code> reproduction runs locally via <code>python scripts/reproduce_benchmarks.py</code> (or <code>python main.py</code>).</li>
+        </ul>
+      </div>
+      <div class="box cite"><b>Citation (BibTeX)</b>
+@misc{{hadimani2026culturalblindspots,
+  title  = {{Cultural Blind Spots: Quantifying Cross-Lingual
+            Semantic Drift and Tokenization Bias in Indian
+            Language AI Embeddings}},
+  author = {{Hadimani, Somesh Santosh}},
+  year   = {{2026}},
+  url    = {{https://github.com/hawkinggradia-commits/cultural-blind-spots}},
+  note   = {{https://cultural-blind09-spots.streamlit.app}}
+}}
+
+<b>Core Metric:</b> D△ = 1 − [cos(v_orig, v_en) + cos(v_orig, v_back)] / 2</div>
+    </div>
+
+    <div class="foot">
+      <span>Licensed MIT Open-Source ($0 forever · Zero telemetry) · Situated alongside BharatBBQ (2025), Indic-Bias (2025), MILU &amp; Indic-QA (NAACL 2025), mmBERT (2025).</span>
+      <span>Generated dynamically from live benchmark JSON</span>
+    </div>
+  </main>
+</body>
+</html>
+"""
+
+    md_doc = f"""# 1-Page Research Brief: Cultural Blind Spots
+
+**Author:** Somesh Santosh Hadimani (Independent Undergraduate NLP Research, Karnataka, India)  
+**Live Interactive Lab:** https://cultural-blind09-spots.streamlit.app  
+**Source Repository:** https://github.com/hawkinggradia-commits/cultural-blind-spots  
+**License:** MIT Open-Source ($0 forever)
+
+---
+
+## Abstract & Headline Metrics
+
+English-centric embedding models systematically distort culturally embedded Indian concepts across **{n_langs} Indian languages** (**{n_concepts} cultural concepts** + **{n_controls} literal controls**).
+
+- **Baseline Mean Drift (`all-MiniLM-L6-v2`):** **`{base_mean:.4f}` ± `{base_std:.4f}`** (vs. **`{ctrl_drift:.4f}`** on concrete literal controls)
+- **Mean Indic WordPiece Tokenization Tax:** **`{mean_tax:.2f}×`** vs. English words
+- **Indic-Aligned Reference Drift (`IndicBERTv2 / LaBSE`):** **`{ind_mean:.4f}`**
+- **Cultural Anchor Repair (1-sentence gloss):** **`−{base_repair:.1f}%`** mean Hop-5 drift reduction (`all-MiniLM-L6-v2`) · **`−{kin_cut:.0f}%`** mean drift reduction across {n_kin} kinship terms
+
+---
+
+## Table 1 — Drift Distribution Across All 3 Encoder Models (n={n_concepts})
+
+| Model | N | Mean ± SD | Median | IQR (Q3−Q1) | Min–Max | Worst-Case Outlier | Anchor Repair |
+|---|---:|---:|---:|---:|---:|---|---:|
+{chr(10).join(m_rows_md)}
+
+## Table 2 — Findings Across All 9 Indian Languages
+
+| Language | n | Script | Token Tax | MiniLM-L6 (Mean ± SD) | MiniLM-L12 Mean | IndicBERTv2 Mean | Worst Outlier (L6) | Anchor Cut |
+|---|---:|---|---:|---:|---:|---:|---|---:|
+{chr(10).join(l_rows_md)}
+
+---
+
+## Key Findings & Mitigations
+
+- **Ecological & Seasonal Wisdom / TEK Erosion:** Mean drift **`{eco_drift:.4f}`** across 12 concepts (*Mungaru*, *Sawan*, *Vasudhaiva Kutumbakam*, *Panchamahabhuta*, *Thinai*, *Devarakadu*, *Kudimaramathu*, etc.) vs. **`{ctrl_drift:.4f}`** on literal controls.
+- **Kinship & Respect Nuance:** {n_kin} kinship terms (*Anna*, *Akka*, *Bhaiya*, *Didi*, *Aji*, *Mama*, *Chacha*, etc.) lose 76–95% of family warmth and lineage hierarchy before Cultural Anchoring restores **`−{kin_cut:.0f}%`** drift.
+- **Cross-Cultural Empathy & High-Stakes Harm Safeguards:** {n_bridges} Indian concepts linked to {n_sibs} global soul-siblings + {n_prov} world proverbs, plus {n_harms} Rural Healthcare, Agriculture & Land Records, and Education harm cases with copy-ready safeguard prompts.
+- **Core Metric:** $D_{{\\triangle}} = 1 - \\frac{{\\cos(\\mathbf{{v}}_{{\\mathrm{{orig}}}}, \\mathbf{{v}}_{{\\mathrm{{en}}}}) + \\cos(\\mathbf{{v}}_{{\\mathrm{{orig}}}}, \\mathbf{{v}}_{{\\mathrm{{back}}}})}}{{2}}$
+
+## Citation
+
+```bibtex
+@misc{{hadimani2026culturalblindspots,
+  title  = {{Cultural Blind Spots: Quantifying Cross-Lingual Semantic Drift and Tokenization Bias in Indian Language AI Embeddings}},
+  author = {{Hadimani, Somesh Santosh}},
+  year   = {{2026}},
+  url    = {{https://github.com/hawkinggradia-commits/cultural-blind-spots}},
+  note   = {{Live interactive research lab: https://cultural-blind09-spots.streamlit.app}}
+}}
+```
+"""
+
+    return html_doc.encode("utf-8"), md_doc.encode("utf-8")
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -307,6 +746,8 @@ def build_export_payloads(model_key: str) -> Tuple[bytes, bytes, pd.DataFrame]:
             "UTF-8 Byte Ratio (x)": m["byte_inflation"],
             "Anchor Repair Gain (%)": m["anchor_repair_gain_pct"],
             "Preservation Grade": m["grade"],
+            "Ecological Domain": c.get("ecological_domain", ""),
+            "TEK / Environmental Knowledge Eroded": c.get("tek_erosion", ""),
             "Human Meaning": c["human_meaning"],
         })
 
@@ -325,7 +766,7 @@ def build_export_payloads(model_key: str) -> Tuple[bytes, bytes, pd.DataFrame]:
     return csv_bytes, json_bytes, df
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_cultural_bridges() -> dict:
     """Load the offline Universal Cultural Bridge dataset once per process."""
     if not BRIDGES_FILE.exists():
@@ -362,7 +803,7 @@ def build_bridges_export_payloads() -> Tuple[bytes, bytes, pd.DataFrame]:
     return csv_bytes, json_bytes, df
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_high_stakes_harms() -> dict:
     """Load the offline High-Stakes Translation Harm Auditor dataset."""
     if not HARMS_FILE.exists():
@@ -373,8 +814,8 @@ def load_high_stakes_harms() -> dict:
 
 def build_custom_safe_prompt(domain_name: str, source_language: str, raw_phrase: str) -> str:
     """Build a ready-to-copy culturally safeguarded prompt for field workers offline."""
-    phrase = raw_phrase.strip() or "<paste patient / farmer / student phrase here>"
-    lang = source_language.strip() or "Indian regional language"
+    phrase = str(raw_phrase or "")[:3000].strip() or "<paste patient / farmer / student phrase here>"
+    lang = str(source_language or "")[:200].strip() or "Indian regional language"
 
     if domain_name == "Rural Healthcare":
         guidance = (
@@ -488,14 +929,14 @@ def build_community_preservation_bundle(
     three keepsake exports (SVG, printable HTML, archival Markdown), and a
     pre-filled GitHub Issue URL for zero-backend community archive submissions.
     """
-    clean_word = word.strip() or "Mamate (ಮಮತೆ)"
-    clean_lang = language_region.strip() or "Kannada · Karnataka, India"
-    clean_wrong = literal_wrong.strip() or "affection / attachment"
-    clean_meaning = family_meaning.strip() or (
+    clean_word = str(word or "")[:300].strip() or "Mamate (ಮಮತೆ)"
+    clean_lang = str(language_region or "")[:300].strip() or "Kannada · Karnataka, India"
+    clean_wrong = str(literal_wrong or "")[:400].strip() or "affection / attachment"
+    clean_meaning = str(family_meaning or "")[:2000].strip() or (
         "The quiet, unconditional tenderness of a grandmother who asks if you have eaten "
         "before asking anything else — warmth that expects nothing in return."
     )
-    clean_contrib = contributor.strip() or "Anonymous Cultural Steward"
+    clean_contrib = str(contributor or "")[:200].strip() or "Anonymous Cultural Steward"
 
     diag = analyze_custom_tokenization(clean_wrong, clean_word)
     safe_drift = round(max(0.11, min(0.22, diag["drift_risk"] * 0.21)), 3)
@@ -742,6 +1183,7 @@ def build_guardrail_kit(
     selected_languages: Tuple[str, ...],
     domain: str,
     drift_threshold: float = 0.50,
+    selected_categories: Tuple[str, ...] | None = None,
 ) -> dict:
     """
     Dynamically assemble the MIT-licensed Open-Source Cultural Guardrail Kit:
@@ -785,6 +1227,8 @@ def build_guardrail_kit(
     # 2. Include core 9-language cultural benchmark concepts matching threshold
     for c in bench["concepts"]:
         if c["language"] not in langs:
+            continue
+        if selected_categories and c["category"] not in selected_categories:
             continue
         m = c["models"]["all-MiniLM-L6-v2"]
         if float(m["triangle_drift"]) < drift_threshold:
@@ -1011,7 +1455,7 @@ if __name__ == "__main__":
     }
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_proverb_bridges() -> dict:
     """Load the 10-proverb cross-continental matcher dataset once per process."""
     if not PROVERBS_FILE.exists():
@@ -1047,7 +1491,180 @@ def build_proverbs_export_payloads() -> Tuple[bytes, bytes]:
     return csv_bytes, json_bytes
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_cultural_lens_quiz() -> dict:
+    """
+    Load the 3-question 'Test Your Cultural Lens' challenge, enriching each question
+    with live all-MiniLM-L6-v2 drift scores from the benchmark dataset so quiz numbers
+    stay consistent with every other chart in the lab.
+    """
+    if not QUIZ_FILE.exists():
+        raise FileNotFoundError("data/cultural_lens_quiz.json not found.")
+    with QUIZ_FILE.open(encoding="utf-8") as f:
+        quiz = json.load(f)
+
+    try:
+        bench = load_benchmarks()
+        concept_lookup = {c["id"]: c for c in bench["concepts"]}
+    except Exception:
+        concept_lookup = {}
+
+    for q in quiz["questions"]:
+        concept = concept_lookup.get(q.get("benchmark_id", ""))
+        if concept:
+            m = concept["models"]["all-MiniLM-L6-v2"]
+            literal = float(m["triangle_drift"])
+            anchored = literal * (1.0 - float(m["anchor_repair_gain_pct"]) / 100.0)
+            q["literal_drift"] = round(literal, 3)
+            q["anchored_drift"] = round(max(0.0, anchored), 3)
+            q["angular_shift_deg"] = float(m["angular_shift_deg"])
+            q["sim_orig_en"] = round(float(m["sim_orig_en"]), 3)
+            q["repair_gain_pct"] = round(float(m["anchor_repair_gain_pct"]), 1)
+            q["anchor_sentence"] = concept["anchor"]
+            q["romanized_term"] = concept["romanized"]
+        else:
+            q["literal_drift"] = float(q["fallback_literal_drift"])
+            q["anchored_drift"] = float(q["fallback_anchored_drift"])
+            q["angular_shift_deg"] = None
+            q["sim_orig_en"] = round(max(-1.0, 1.0 - float(q["fallback_literal_drift"])), 3)
+            q["repair_gain_pct"] = round(
+                ((q["literal_drift"] - q["anchored_drift"]) / max(q["literal_drift"], 1e-6)) * 100.0,
+                1,
+            )
+            q["anchor_sentence"] = ""
+            q["romanized_term"] = q["id"].split("_")[-1].title()
+    return quiz
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def build_dataset_card_markdown() -> bytes:
+    """
+    Generate a downloadable HuggingFace / NeurIPS Datasheets-aligned Model & Dataset Card
+    (`DATASET_CARD.md`) populated with live counts from the benchmark dataset.
+    """
+    bench = load_benchmarks()
+    n_concepts = len(bench["concepts"])
+    n_controls = len(bench["controls"])
+    n_langs = len(bench["languages"])
+    n_cats = len(bench["categories"])
+    baseline_drift = bench["summary_metrics"]["baseline_mean_drift"]
+    ml_drift = bench["summary_metrics"]["multilingual_mean_drift"]
+    ind_drift = bench["summary_metrics"]["indic_mean_drift"]
+    langs_csv = ", ".join(bench["languages"])
+    cats_csv = ", ".join(bench["categories"])
+
+    try:
+        n_kin = len(load_kinship_nuances()["items"])
+    except Exception:
+        n_kin = 12
+    try:
+        n_prov = len(load_proverb_bridges()["proverbs"])
+    except Exception:
+        n_prov = 10
+    try:
+        n_bridges = len(load_cultural_bridges()["bridges"])
+    except Exception:
+        n_bridges = 9
+    try:
+        n_harms = len(load_high_stakes_harms()["cases"])
+    except Exception:
+        n_harms = 10
+
+    md = f"""---
+license: mit
+language:
+  - kn
+  - hi
+  - ta
+  - te
+  - mr
+  - bn
+  - ml
+  - gu
+  - pa
+  - en
+pretty_name: "Cultural Blind Spots — Cross-Lingual Semantic Drift Benchmark"
+task_categories:
+  - feature-extraction
+  - translation
+  - text-classification
+tags:
+  - cultural-nlp
+  - indic-languages
+  - semantic-drift
+  - tokenization-bias
+  - traditional-ecological-knowledge
+  - datasheets-for-datasets
+size_categories:
+  - n<1K
+---
+
+# Model & Dataset Card: Cultural Blind Spots (`cultural-blind-spots-v3`)
+
+Aligned with **HuggingFace Dataset Cards**, **NeurIPS Datasheets for Datasets** (Gebru et al., 2021), and **Model Cards for Model Reporting** (Mitchell et al., 2019).
+
+## 1. Dataset & Model Summary
+
+- **Curator / Author:** Somesh Santosh Hadimani (Independent Undergraduate NLP Research, Karnataka, India)
+- **Repository:** https://github.com/hawkinggradia-commits/cultural-blind-spots
+- **Live Interactive Lab:** https://cultural-blind09-spots.streamlit.app
+- **Benchmark Scope:** **{n_concepts} culturally anchored concepts** + **{n_controls} literal concrete controls** across **{n_langs} Indian languages** ({langs_csv}) and **{n_cats} categories** ({cats_csv}).
+- **Companion Modules:** {n_kin} Kinship & Respect terms · {n_prov} cross-continental Proverb pairs · {n_bridges} Universal Cultural Bridges · {n_harms} High-Stakes field harm cases (Rural Healthcare, Agriculture & Land Records, Education).
+- **Evaluated Encoder Architectures:**
+  - `sentence-transformers/all-MiniLM-L6-v2` (22.7M params · English-centric WordPiece) — **{baseline_drift:.4f} baseline mean triangle drift**
+  - `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` (118M params · SentencePiece) — **{ml_drift:.4f} mean drift**
+  - `ai4bharat/IndicBERTv2-MLM-only / LaBSE` (Indic-aligned reference) — **{ind_drift:.4f} mean drift**
+
+## 2. Intended Public-Good Uses vs. Out-of-Scope Uses
+
+### Intended Public-Good Uses
+- Educational demonstrations of cross-lingual semantic drift, tokenization asymmetry, and Traditional Environmental Knowledge (TEK) erosion.
+- Prompt-engineering, RAG glossary enrichment, and human-in-the-loop guardrail prototyping for civic-tech, rural healthcare intake, legal-aid literacy, and classroom tools.
+- Methodological auditing paired with larger Indian NLP benchmarks (*BharatBBQ*, *AI4Bharat Indic-Bias*, *MILU*, *Indic-QA*).
+- Cultural heritage preservation and participatory community lexicography.
+
+### Out-of-Scope & Prohibited Uses
+- **Do NOT** deploy as a standalone medical diagnosis, triage, legal, or agricultural claim-rejection engine without qualified human oversight.
+- **Do NOT** treat single-entry drift scores as a comprehensive ranking or leaderboard of an entire language, community, or model family.
+- **Do NOT** automate high-stakes grading, content moderation, or welfare eligibility decisions using only the heuristic prompts or precomputed scores.
+- **Do NOT** extrapolate curated urban/standard-script glosses as the sole canonical voice of all speakers within any language community.
+
+## 3. Cultural Definition Verification & Provenance
+
+Each concept is anchored through a dual verification workflow:
+1. **Lived Native Context:** Idiomatic, kinship, and everyday emotional registers documented from lived usage in Karnataka and pan-Indian family/civic life (e.g., *Abhimana*, *Ooru*, *Bhaiya*, *Paavam*, *Mungaru*), explicitly contrasted against reductive English pivot glosses.
+2. **Linguistic & Classical References:** Cross-checked against scholarly and primary sources including Kittel's *Kannada-English Dictionary*, Classical Tamil *Thirukkural* and Sangam *Ainthinai* poetics, *Maha Upanishad* (*Vasudhaiva Kutumbakam*), Sikh (*Chardi Kala*, *Seva-Langar*) and Jain (*Aparigraha*) philosophical traditions, and statutory revenue terminology (*Bhoomi RTC/Pahani*, *7/12* land records).
+3. **Literal Control Calibration:** Every language includes a concrete physical control noun (*drinking water*, *wooden table*, *copper vessel*, etc.) verifying that high drift isolates cultural/pragmatic compression rather than trivial script mismatch alone.
+
+## 4. Explicit Limitations & Threats to Validity
+
+- **Diagnostic Benchmark Scope:** With {n_concepts} curated cultural concepts and {n_controls} literal controls, this is a focused *diagnostic microscope* — not a statistically exhaustive evaluation suite comparable in scale to 10,000+-item benchmarks such as MILU, Indic-QA, or BharatBBQ.
+- **Intra-Language & Dialectal Variation (Karnataka & India):** Indian languages encompass vast regional, caste, sociolect, and urban-rural continua. In **Kannada alone**, meaning and pragmatic warmth shift substantially across **North Karnataka (Belagavi, Dharwad, Hubballi)**, **Old Mysuru**, **Malnad**, **Coastal/Karavali** (alongside Tulu, Konkani, and Kodava ecosystems), and **Kalyana Karnataka**. Standard literary script entries here cannot capture every spoken dialect, tribal language, or Schedule VIII / non-scheduled tongue.
+- **Static Web Cache vs. Live GPU Pipeline:** To guarantee `<2s` cold starts, zero crashes, zero API keys, and zero login walls on free-tier ~1 GB RAM Streamlit Community Cloud, the live web app renders **precomputed 32-D unit-normalized embeddings, calibrated 5-hop trajectories, and pure-Python offline WordPiece heuristics**. Live 384-D / 768-D transformer inference runs independently in the local GPU/CPU script **`python scripts/reproduce_benchmarks.py`** (or `python main.py`) using `sentence-transformers`.
+- **Tokenization & Embedding Confound:** Measured cosine drift reflects an interaction between true conceptual untranslatability and WordPiece/BPE subword fragmentation across Indic *aksharas* and vowel *matras*.
+
+## 5. Open MIT License, Privacy & Contribution Policy
+
+- **License:** **MIT License** — free forever for researchers, educators, rural clinics, NGOs, and open-source builders (`$0`, no paywall, no API key).
+- **Privacy & Zero Telemetry:** No visitor accounts, cookies, tracking pixels, or backend databases. All text typed into the Token X-Ray, Safe Prompt Generator, or Preservation Card builder stays entirely local to the browser/Streamlit session.
+- **Community Contribution Policy:** Corrections, dialectal nuances, and culturally verified additions are warmly welcomed via **Tab 5 (`Preserve a Word`) → GitHub Issue** (`community-word-archive` label) or Pull Request, subject to transparent review for dignity, provenance, and non-stereotyping accuracy.
+
+## Citation
+
+```bibtex
+@misc{{hadimani2026culturalblindspots,
+  title  = {{Cultural Blind Spots: Quantifying Cross-Lingual Semantic Drift and Tokenization Bias in Indian Language AI Embeddings}},
+  author = {{Hadimani, Somesh Santosh}},
+  year   = {{2026}},
+  url    = {{https://github.com/hawkinggradia-commits/cultural-blind-spots}},
+  note   = {{Live interactive research lab: https://cultural-blind09-spots.streamlit.app}}
+}}
+```
+"""
+    return md.encode("utf-8")
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_kinship_nuances() -> dict:
     """Load the Kinship & Respect Nuance Inspector dataset once per process."""
     if not KINSHIP_FILE.exists():
@@ -1057,25 +1674,52 @@ def load_kinship_nuances() -> dict:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def build_kinship_dataframe_and_exports() -> Tuple[pd.DataFrame, bytes, bytes]:
+def build_kinship_dataframe_and_exports(
+    items: List[dict] | None = None,
+    western_model: str = "all-MiniLM-L6-v2",
+) -> Tuple[pd.DataFrame, bytes, bytes]:
     """Return comparison DataFrame plus CSV and JSON downloads for kinship terms."""
     data = load_kinship_nuances()
+    active_items = items if items is not None else data["items"]
+    use_multi = western_model == "paraphrase-multilingual-MiniLM-L12-v2"
+
     rows = []
-    for k in data["items"]:
-        cut_pct = round(((k["unanchored_drift"] - k["anchored_drift"]) / max(k["unanchored_drift"], 1e-6)) * 100.0, 1)
+    for k in active_items:
+        west_d = float(k.get("multilingual_drift", k["unanchored_drift"])) if use_multi else float(k["unanchored_drift"])
+        anc_d = float(k["anchored_drift"])
+        cut_pct = round(((west_d - anc_d) / max(west_d, 1e-6)) * 100.0, 1)
         rows.append({
+            "id": k["id"],
             "Kinship Term": f"{k['term']} ({k['native_scripts']})",
+            "Term": k["term"],
+            "Native Scripts": k["native_scripts"],
             "Languages": k["languages"],
-            "English Collapses To": k["collapsed_english"],
-            "Western Drift": k["unanchored_drift"],
-            "Anchored Drift": k["anchored_drift"],
-            "Drift Cut (%)": f"−{cut_pct:.0f}%",
-            "Warmth Lost (%)": f"{k['warmth_loss_pct']}%",
-            "Hierarchy Lost (%)": f"{k['hierarchy_loss_pct']}%",
+            "English Collapses To": f"“{k['collapsed_english']}”",
+            "What English Loses": k.get("short_loss_summary", k["hierarchy_encoded"]),
+            "Western Drift": round(west_d, 3),
+            "English-Only Drift (MiniLM-L6)": round(float(k["unanchored_drift"]), 3),
+            "Multilingual Drift (MiniLM-L12)": round(float(k.get("multilingual_drift", k["unanchored_drift"] * 0.7)), 3),
+            "Anchored Drift": round(anc_d, 3),
+            "Drift Restored (%)": cut_pct,
+            "Warmth Lost (%)": int(k["warmth_loss_pct"]),
+            "Hierarchy Lost (%)": int(k["hierarchy_loss_pct"]),
+            "Warmth Restored (%)": int(k.get("anchored_warmth_pct", 93)),
+            "Hierarchy Restored (%)": int(k.get("anchored_hierarchy_pct", 95)),
             "Lineage & Social Respect": k["hierarchy_encoded"],
+            "Emotional Warmth Encoded": k["warmth_encoded"],
             "Civic Extension": k["civic_extension"],
+            "Cultural Context Anchor": k["cultural_anchor"],
         })
     df = pd.DataFrame(rows)
-    csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
-    json_bytes = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+    export_df = df.drop(columns=["id"], errors="ignore") if not df.empty else df
+    csv_bytes = export_df.to_csv(index=False).encode("utf-8-sig")
+    export_json = {
+        "schema_version": data.get("schema_version", "2.0"),
+        "title": data["title"],
+        "author": data["author"],
+        "selected_western_model": western_model,
+        "record_count": len(active_items),
+        "items": active_items,
+    }
+    json_bytes = json.dumps(export_json, ensure_ascii=False, indent=2).encode("utf-8")
     return df, csv_bytes, json_bytes

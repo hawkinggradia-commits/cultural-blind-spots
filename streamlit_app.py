@@ -23,21 +23,29 @@ from indic_lab_engine import (
     build_bridges_export_payloads,
     build_community_preservation_bundle,
     build_custom_safe_prompt,
+    build_dataset_card_markdown,
     build_export_payloads,
     build_guardrail_kit,
     build_harms_export_payloads,
     build_kinship_dataframe_and_exports,
+    build_one_page_research_brief,
     build_proverbs_export_payloads,
     compute_atlas_pca,
+    compute_category_drift_summary,
     compute_language_category_heatmap,
+    compute_statistical_rigor_tables,
     load_benchmarks,
     load_cultural_bridges,
+    load_cultural_lens_quiz,
     load_high_stakes_harms,
     load_kinship_nuances,
     load_proverb_bridges,
 )
 from low_bandwidth_views import (
     lite_bridge_html,
+    lite_category_drift_html,
+    lite_distribution_stats_html,
+    lite_geometry_intuition_svg,
     lite_harm_html,
     lite_heatmap_html,
     lite_kinship_drift_html,
@@ -56,6 +64,23 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
+
+# Unified 8-script Indic Unicode font stack for all Plotly charts & canvases
+PLOTLY_FONT_STACK = (
+    "Inter, Noto Sans Kannada, Noto Sans Devanagari, Noto Sans Tamil, "
+    "Noto Sans Telugu, Noto Sans Bengali, Noto Sans Malayalam, "
+    "Noto Sans Gujarati, Noto Sans Gurmukhi, sans-serif"
+)
+
+
+def _bar_marker(color: str, shape: str = "") -> dict:
+    """Colorblind-safe bar marker combining hue with subtle pattern hatching redundancy."""
+    if not shape:
+        return dict(color=color)
+    return dict(
+        color=color,
+        pattern=dict(shape=shape, solidity=0.22, fgcolor="rgba(255, 255, 255, 0.58)"),
+    )
 
 
 def _fw(fn) -> dict:
@@ -81,7 +106,7 @@ st.markdown(
     --border-strong: #D6D3D1;
     --ink: #18181B;
     --ink-soft: #44403C;
-    --ink-muted: #78716C;
+    --ink-muted: #57534E;
     --drift: #C2410C;
     --drift-soft: #FFF7ED;
     --drift-border: #FDBA74;
@@ -89,6 +114,13 @@ st.markdown(
     --preserve-soft: #F0FDFA;
     --preserve-border: #99F6E4;
     --amber: #B45309;
+    --font-sans: 'Inter', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil',
+                 'Noto Sans Telugu', 'Noto Sans Bengali', 'Noto Sans Malayalam',
+                 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans JP',
+                 'Noto Sans KR', 'Noto Sans Arabic', sans-serif;
+    --font-serif: 'Newsreader', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil',
+                  'Noto Sans Telugu', 'Noto Sans Bengali', 'Noto Sans Malayalam',
+                  'Noto Sans Gujarati', 'Noto Sans Gurmukhi', Georgia, serif;
 }
 
 /* Hide default Streamlit chrome */
@@ -102,14 +134,19 @@ header { visibility: hidden; }
 .stApp {
     background-color: var(--paper);
     color: var(--ink);
+    overflow-x: hidden;
 }
 
 html, body, [class*="css"] {
-    font-family: 'Inter', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil',
-                 'Noto Sans Telugu', 'Noto Sans Bengali', 'Noto Sans Malayalam',
-                 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans JP',
-                 'Noto Sans KR', 'Noto Sans Arabic', sans-serif;
+    font-family: var(--font-sans);
     color: var(--ink);
+}
+
+.concept-native, .harm-native-quote, .keepsake-word, .bridge-sib-native, .tok {
+    line-height: 1.5;
+    font-kerning: normal;
+    text-rendering: optimizeLegibility;
+    overflow-wrap: anywhere;
 }
 
 .block-container {
@@ -148,7 +185,7 @@ html, body, [class*="css"] {
     font-weight: 600;
 }
 .masthead h1 {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 2.55rem;
     font-weight: 700;
     letter-spacing: -0.025em;
@@ -157,7 +194,7 @@ html, body, [class*="css"] {
     margin: 0 0 0.55rem 0;
 }
 .masthead-deck {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 1.16rem;
     line-height: 1.5;
     color: var(--ink-soft);
@@ -214,7 +251,7 @@ html, body, [class*="css"] {
     margin-bottom: 0.25rem;
 }
 .kpi-num {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 2rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
@@ -252,7 +289,7 @@ html, body, [class*="css"] {
     color: var(--ink);
 }
 .concept-roman {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 1.2rem;
     font-style: italic;
     color: var(--ink-soft);
@@ -276,6 +313,41 @@ html, body, [class*="css"] {
     font-size: 0.84rem;
     color: #134E4A;
     margin-top: 0.65rem;
+}
+.tek-banner {
+    background: #F0F9FF;
+    border: 1px solid #BAE6FD;
+    border-left: 3px solid #0369A1;
+    border-radius: 0 8px 8px 0;
+    padding: 0.62rem 0.95rem;
+    font-size: 0.83rem;
+    line-height: 1.48;
+    color: #0C4A6E;
+    margin-top: 0.6rem;
+}
+.kpi-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin: 0.65rem 0 1.3rem 0;
+}
+.kpi-grid-3-compact {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+    margin: 0.1rem 0 0.7rem 0;
+}
+@media (max-width: 720px) {
+    .kpi-grid-3 { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+    .kpi-grid-3-compact { grid-template-columns: 1fr; }
+    .block-container { padding-left: 0.85rem; padding-right: 0.85rem; padding-top: 1.05rem; }
+    .masthead { padding: 1.25rem 1.15rem; }
+    .masthead h1 { font-size: 1.82rem; line-height: 1.22; }
+    .masthead-deck { font-size: 1.02rem; }
+    .keepsake-word { font-size: 1.55rem; }
+    .tour-label, .mit-pill { white-space: normal; }
 }
 
 /* Hop Strip */
@@ -341,7 +413,7 @@ html, body, [class*="css"] {
     align-items: center;
 }
 .grade-letter {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 1.85rem;
     font-weight: 700;
     line-height: 1;
@@ -416,7 +488,7 @@ html, body, [class*="css"] {
     letter-spacing: 0.06em;
 }
 .lit-title {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 1.08rem;
     font-weight: 700;
     color: var(--ink);
@@ -431,7 +503,7 @@ html, body, [class*="css"] {
 
 /* Section Typography */
 .sec-h {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 1.42rem;
     font-weight: 700;
     color: var(--ink);
@@ -447,20 +519,87 @@ html, body, [class*="css"] {
 
 /* Tabs styling */
 .stTabs [data-baseweb="tab-list"] {
-    gap: 0.35rem;
+    gap: 0.30rem;
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: 10px;
     padding: 0.28rem;
     margin-bottom: 1.15rem;
+    flex-wrap: wrap;
 }
 .stTabs [data-baseweb="tab"] {
-    font-family: 'Inter', sans-serif;
-    font-size: 0.83rem;
+    font-family: var(--font-sans);
+    font-size: 0.80rem;
     font-weight: 600;
     color: var(--ink-soft);
     border-radius: 7px;
-    padding: 0.44rem 0.72rem;
+    padding: 0.40rem 0.62rem;
+}
+
+/* Kinship Collapse Grid & Metric Pills */
+.kin-collapse-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0.45rem 0 1.05rem 0;
+}
+@media (max-width: 920px) {
+    .kin-collapse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 540px) {
+    .kin-collapse-grid { grid-template-columns: 1fr; }
+}
+.kin-collapse-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--drift);
+    border-radius: 0 9px 9px 0;
+    padding: 0.78rem 0.92rem;
+}
+.kin-collapse-terms {
+    font-family: var(--font-serif);
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.3;
+}
+.kin-collapse-arrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.73rem;
+    font-weight: 600;
+    color: var(--drift);
+    margin: 0.25rem 0 0.28rem 0;
+}
+.kin-collapse-desc {
+    font-size: 0.76rem;
+    line-height: 1.42;
+    color: var(--ink-muted);
+    margin: 0;
+}
+.kin-meter-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem;
+    margin: 0.65rem 0 0.55rem 0;
+}
+.kin-meter-box {
+    background: #FFFFFF;
+    border: 1px solid var(--drift-border);
+    border-radius: 8px;
+    padding: 0.48rem 0.65rem;
+}
+.kin-meter-box.restored {
+    border-color: var(--preserve-border);
+    background: #FFFFFF;
+}
+.kin-example-box {
+    background: #FFFFFF;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.62rem 0.78rem;
+    margin-top: 0.62rem;
+    font-size: 0.81rem;
+    line-height: 1.45;
 }
 .stTabs [aria-selected="true"] {
     background: var(--ink) !important;
@@ -487,7 +626,7 @@ html, body, [class*="css"] {
     border-left: 3px solid var(--preserve);
     border-radius: 0 10px 10px 0;
     padding: 0.95rem 1.25rem;
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 1.04rem;
     line-height: 1.54;
     color: var(--ink-soft);
@@ -519,7 +658,7 @@ html, body, [class*="css"] {
     margin-bottom: 0.45rem;
 }
 .bridge-gloss {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 1.5rem;
     font-weight: 700;
     color: var(--drift);
@@ -547,7 +686,7 @@ html, body, [class*="css"] {
     margin-top: 0.2rem;
 }
 .bridge-sib-term {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 1.05rem;
     font-style: italic;
     color: var(--preserve);
@@ -570,7 +709,7 @@ html, body, [class*="css"] {
     border: 1px solid var(--preserve-border);
     border-radius: 10px;
     padding: 0.9rem 1.2rem;
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 1.02rem;
     font-style: italic;
     color: #134E4A;
@@ -837,7 +976,7 @@ html, body, [class*="css"] {
 
 /* Subtle Editorial 60-Second Guided Tour Banner */
 .tour-label {
-    font-family: 'Newsreader', Georgia, serif;
+    font-family: var(--font-serif);
     font-size: 0.96rem;
     font-weight: 600;
     color: var(--ink);
@@ -860,14 +999,138 @@ html, body, [class*="css"] {
     background: var(--drift-soft);
 }
 
+/* 30-Second "Test Your Cultural Lens" Mini-Challenge */
+.quiz-moment-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--ink);
+    border-radius: 0 10px 10px 0;
+    padding: 0.9rem 1.1rem;
+    margin: 0.45rem 0 0.65rem 0;
+}
+.quiz-ai-flat {
+    background: var(--drift-soft);
+    border: 1px solid var(--drift-border);
+    border-radius: 8px;
+    padding: 0.52rem 0.8rem;
+    margin-top: 0.55rem;
+    font-size: 0.85rem;
+    color: #9A3412;
+}
+.quiz-reveal-box {
+    border-radius: 10px;
+    padding: 0.88rem 1.05rem;
+    margin: 0.55rem 0 0.5rem 0;
+    font-size: 0.86rem;
+    line-height: 1.5;
+}
+.quiz-reveal-box.correct {
+    background: var(--preserve-soft);
+    border: 1px solid var(--preserve-border);
+    border-left: 4px solid var(--preserve);
+    color: #134E4A;
+}
+.quiz-reveal-box.learn {
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    border-left: 4px solid var(--amber);
+    color: #78350F;
+}
+.quiz-complete-strip {
+    background: linear-gradient(135deg, #F0FDFA 0%, #FFFFFF 65%, #FFF7ED 100%);
+    border: 1px solid var(--preserve-border);
+    border-radius: 10px;
+    padding: 0.75rem 1rem;
+    margin-top: 0.45rem;
+    font-size: 0.86rem;
+    color: var(--ink-soft);
+}
+
+/* Academic Model & Dataset Card (Datasheets for Datasets) */
+.datasheet-meta {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.7rem 0.95rem;
+    font-size: 0.80rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    margin-bottom: 0.85rem;
+}
+.datasheet-sec {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 0.9rem 1.1rem;
+    margin-top: 0.75rem;
+    font-size: 0.85rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+}
+.datasheet-sec h4 {
+    font-family: var(--font-serif);
+    font-size: 1.06rem;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0 0 0.35rem 0;
+}
+.datasheet-sec ul {
+    margin: 0.25rem 0 0 1.15rem;
+    padding: 0;
+}
+.datasheet-sec li {
+    margin-bottom: 0.3rem;
+}
+.brief-ribbon {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--ink);
+    border-radius: 0 9px 9px 0;
+    padding: 0.55rem 0.9rem;
+    font-size: 0.83rem;
+    line-height: 1.42;
+    color: var(--ink-soft);
+}
+
+.why-exists-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--preserve);
+    border-radius: 0 10px 10px 0;
+    padding: 1.25rem 1.5rem;
+    margin: 1.85rem 0 0.6rem 0;
+}
+.why-exists-eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.69rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--preserve);
+    margin-bottom: 0.22rem;
+}
+.why-exists-title {
+    font-family: var(--font-serif);
+    font-size: 1.24rem;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0 0 0.45rem 0;
+}
+.why-exists-body {
+    font-size: 0.90rem;
+    line-height: 1.66;
+    color: var(--ink-soft);
+    margin: 0;
+}
+
 .footer-editorial {
     text-align: center;
     font-size: 0.78rem;
     color: var(--ink-muted);
     border-top: 1px solid var(--border);
     padding-top: 1.1rem;
-    margin-top: 2rem;
-    font-family: 'Inter', sans-serif;
+    margin-top: 1.25rem;
+    font-family: var(--font-sans);
 }
 .footer-editorial a {
     color: var(--drift);
@@ -922,7 +1185,7 @@ def _build_telephone_animator(hops_un: List[dict], hops_an: List[dict], anchored
             y=r_val + 0.045,
             text=lbl,
             showarrow=False,
-            font=dict(size=9.5, family="JetBrains Mono, monospace", color="#78716C"),
+            font=dict(size=9.5, family="JetBrains Mono, monospace", color="#57534E"),
         )
 
     # Trace 3: Faint reference unanchored spiral (always visible when anchored for visual proof!)
@@ -1019,7 +1282,7 @@ def _build_telephone_animator(hops_un: List[dict], hops_an: List[dict], anchored
         margin=dict(l=20, r=20, t=28, b=62),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FAF9F6",
-        font=dict(family="Inter, sans-serif", color="#18181B"),
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=11)),
         xaxis=dict(range=[-max_r, max_r], showgrid=False, zeroline=True, zerolinecolor="#E7E5E4", title="Semantic Phase X"),
         yaxis=dict(range=[-max_r, max_r], showgrid=False, zeroline=True, zerolinecolor="#E7E5E4", title="Semantic Phase Y", scaleanchor="x", scaleratio=1),
@@ -1055,7 +1318,7 @@ def _build_telephone_animator(hops_un: List[dict], hops_an: List[dict], anchored
                 y=-0.12,
                 pad=dict(t=10, b=0),
                 currentvalue=dict(prefix="Hop: ", font=dict(family="JetBrains Mono, monospace", size=11, color="#44403C")),
-                font=dict(family="JetBrains Mono, monospace", size=10, color="#78716C"),
+                font=dict(family="JetBrains Mono, monospace", size=10, color="#57534E"),
                 steps=[
                     dict(
                         label=f"H{k}",
@@ -1081,7 +1344,7 @@ def _build_entropy_decay_figure(hops_un: List[dict], hops_an: List[dict], anchor
             mode="lines+markers",
             name="Unanchored Retention",
             line=dict(color="#C2410C", width=2.6, dash="dash" if anchored else "solid"),
-            marker=dict(size=8, color="#C2410C"),
+            marker=dict(size=8, color="#C2410C", symbol="circle"),
             hovertemplate="Hop %{x} (Unanchored)<br>Cosine Retention: <b>%{y:.3f}</b><extra></extra>",
         )
     )
@@ -1092,7 +1355,7 @@ def _build_entropy_decay_figure(hops_un: List[dict], hops_an: List[dict], anchor
             mode="lines+markers",
             name="With Cultural Anchor",
             line=dict(color="#0F766E", width=3.0 if anchored else 1.8),
-            marker=dict(size=9 if anchored else 6, color="#0F766E"),
+            marker=dict(size=9 if anchored else 6, color="#0F766E", symbol="diamond"),
             fill="tonexty" if anchored else None,
             fillcolor="rgba(15, 118, 110, 0.10)" if anchored else None,
             hovertemplate="Hop %{x} (Anchored)<br>Cosine Retention: <b>%{y:.3f}</b><extra></extra>",
@@ -1104,7 +1367,7 @@ def _build_entropy_decay_figure(hops_un: List[dict], hops_an: List[dict], anchor
         margin=dict(l=48, r=18, t=28, b=36),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FAF9F6",
-        font=dict(family="Inter, sans-serif", color="#18181B"),
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10.5)),
         xaxis=dict(title="Translation Hop", tickvals=xs, ticktext=[f"H{i}" for i in xs], gridcolor="#E7E5E4"),
         yaxis=dict(title="Retention (cos)", range=[0, 1.08], gridcolor="#E7E5E4"),
@@ -1147,7 +1410,7 @@ def _build_triangle_figure(concept: dict, m_data: dict) -> go.Figure:
                 "Back-Trans.",
             ],
             textposition=["bottom left", "bottom right", "top center"],
-            textfont=dict(size=10.5, family="Inter, sans-serif", color="#18181B"),
+            textfont=dict(size=10.5, family=PLOTLY_FONT_STACK, color="#18181B"),
             hovertemplate="%{text}<extra></extra>",
             showlegend=False,
         )
@@ -1171,17 +1434,21 @@ def _build_triangle_figure(concept: dict, m_data: dict) -> go.Figure:
 def _build_radar_figure(concept: dict, models_meta: dict) -> go.Figure:
     axes = list(next(iter(concept["models"].values()))["radar"].keys())
     fig = go.Figure()
+    symbols = ["circle", "square", "diamond"]
+    dashes = ["solid", "dash", "dot"]
 
-    for m_key, m_meta in models_meta.items():
+    for idx, (m_key, m_meta) in enumerate(models_meta.items()):
         vals = [concept["models"][m_key]["radar"][ax] for ax in axes]
         col = m_meta["color"]
         fig.add_trace(
             go.Scatterpolar(
                 r=[*vals, vals[0]],
                 theta=[*axes, axes[0]],
+                mode="lines+markers",
                 fill="toself",
                 name=f"{m_meta['short_label']} ({concept['models'][m_key]['grade']})",
-                line=dict(color=col, width=2.2),
+                line=dict(color=col, width=2.2, dash=dashes[idx % len(dashes)]),
+                marker=dict(size=6.5, symbol=symbols[idx % len(symbols)], color=col),
                 opacity=0.72 if "IndicBERT" in m_key else 0.58,
                 hovertemplate=f"<b>{m_meta['short_label']}</b><br>%{{theta}}: <b>%{{r:.1f}}/100</b><extra></extra>",
             )
@@ -1191,7 +1458,7 @@ def _build_radar_figure(concept: dict, models_meta: dict) -> go.Figure:
         height=390,
         margin=dict(l=65, r=65, t=42, b=36),
         paper_bgcolor="#FFFFFF",
-        font=dict(family="Inter, sans-serif", color="#18181B"),
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
         legend=dict(orientation="h", yanchor="bottom", y=-0.16, xanchor="center", x=0.5, font=dict(size=11)),
         polar=dict(
             bgcolor="#FAF9F6",
@@ -1202,21 +1469,40 @@ def _build_radar_figure(concept: dict, models_meta: dict) -> go.Figure:
     return fig
 
 
-def _build_atlas_pca_fig(atlas: dict, model_key: str) -> go.Figure:
+def _build_atlas_pca_fig(atlas: dict, model_key: str, category_order: List[str] | None = None) -> go.Figure:
     df = atlas["df"]
     evr = atlas["evr"]
     fig = go.Figure()
 
-    # Non-anchor cultural & control points
+    # Colorblind-safe Okabe-Ito/Tol palette + distinct geometric marker symbols per category
     pts = df[~df["is_anchor"]]
     cat_colors = {
         "Kinship & Honorifics": "#C2410C",
-        "Philosophy": "#7C2D12",
-        "Ecological & Seasonal Wisdom": "#15803D",
+        "Philosophy": "#6D28D9",
+        "Ecological & Seasonal Wisdom": "#0369A1",
         "Everyday Idioms": "#B45309",
         "Literal Controls": "#0F766E",
     }
-    for cat, sub in pts.groupby("category"):
+    cat_symbols = {
+        "Kinship & Honorifics": "circle",
+        "Philosophy": "square",
+        "Ecological & Seasonal Wisdom": "triangle-up",
+        "Everyday Idioms": "pentagon",
+        "Literal Controls": "cross",
+    }
+    fallback_palette = ["#1E3A8A", "#7E22CE", "#0E7490", "#9A3412", "#374151"]
+    fallback_symbols = ["circle-open", "square-open", "diamond-open", "triangle-down", "x"]
+    present_cats = list(pts["category"].unique())
+    ordered_cats = (
+        [c for c in category_order if c in present_cats]
+        + [c for c in present_cats if c not in category_order]
+        if category_order
+        else present_cats
+    )
+    for idx, cat in enumerate(ordered_cats):
+        sub = pts[pts["category"] == cat]
+        color = cat_colors.get(cat, fallback_palette[idx % len(fallback_palette)])
+        sym = cat_symbols.get(cat, fallback_symbols[idx % len(fallback_symbols)])
         fig.add_trace(
             go.Scatter(
                 x=sub["x"],
@@ -1226,7 +1512,7 @@ def _build_atlas_pca_fig(atlas: dict, model_key: str) -> go.Figure:
                 text=sub["language"] if cat == "Literal Controls" else [lbl.split(" (")[0] for lbl in sub["label"]],
                 textposition="top center",
                 textfont=dict(size=9.2, color="#44403C"),
-                marker=dict(size=10.5, color=cat_colors.get(cat, "#44403C"), line=dict(width=1.4, color="#FFFFFF")),
+                marker=dict(size=10.5, symbol=sym, color=color, line=dict(width=1.4, color="#FFFFFF")),
                 customdata=sub[["language", "native", "english_gloss", "drift", "angular_deg"]].values,
                 hovertemplate=(
                     "<b>%{customdata[1]}</b> (%{customdata[0]})<br>"
@@ -1257,10 +1543,58 @@ def _build_atlas_pca_fig(atlas: dict, model_key: str) -> go.Figure:
         margin=dict(l=55, r=25, t=30, b=52),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FAF9F6",
-        font=dict(family="Inter, sans-serif", color="#18181B"),
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10.5)),
         xaxis=dict(title=f"PC1 ({evr[0] * 100:.1f}% variance)", gridcolor="#E7E5E4", zerolinecolor="#D6D3D1"),
         yaxis=dict(title=f"PC2 ({evr[1] * 100:.1f}% variance)", gridcolor="#E7E5E4", zerolinecolor="#D6D3D1"),
+    )
+    return fig
+
+
+def _build_category_drift_fig(cat_df: pd.DataFrame) -> go.Figure:
+    """Grouped horizontal bar chart comparing all benchmark categories across encoders & Cultural Anchoring."""
+    labels = [f"{r['Category']} (n={int(r['Count'])})" for _, r in cat_df.iterrows()]
+    series = [
+        ("all-MiniLM-L6-v2", "all-MiniLM-L6-v2 (English-Centric)", "#C2410C", ""),
+        ("Multilingual MiniLM-L12", "Multilingual MiniLM-L12", "#B45309", "/"),
+        ("IndicBERTv2 / LaBSE", "IndicBERTv2 / LaBSE", "#1E3A8A", "."),
+        ("Anchored Drift (MiniLM-L6)", "With Cultural Anchor (MiniLM-L6 Repaired)", "#0F766E", "\\"),
+    ]
+    fig = go.Figure()
+    for col, legend_name, color, pat in series:
+        vals = [float(v) for v in cat_df[col].tolist()]
+        fig.add_trace(
+            go.Bar(
+                y=labels,
+                x=vals,
+                orientation="h",
+                name=legend_name,
+                marker=_bar_marker(color, pat),
+                text=[f"{v:.2f}" for v in vals],
+                textposition="outside",
+                textfont=dict(family="JetBrains Mono, monospace", size=9.8, color="#18181B"),
+                hovertemplate=f"<b>%{{y}}</b><br>{legend_name}: <b>%{{x:.3f}}</b><extra></extra>",
+            )
+        )
+    fig.add_vline(
+        x=0.25,
+        line_width=1.2,
+        line_dash="dot",
+        line_color="#0F766E",
+        annotation_text="Preserved Zone (≤ 0.25)",
+        annotation_position="bottom right",
+        annotation_font=dict(family="JetBrains Mono, monospace", size=9.5, color="#0F766E"),
+    )
+    fig.update_layout(
+        barmode="group",
+        height=max(290, 72 * len(cat_df) + 78),
+        margin=dict(l=16, r=48, t=40, b=40),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0, font=dict(size=10.5)),
+        xaxis=dict(title="Mean Semantic Drift (1 − Cosine Similarity)", range=[0, 1.06], gridcolor="#E7E5E4"),
+        yaxis=dict(autorange="reversed", automargin=True),
     )
     return fig
 
@@ -1290,11 +1624,12 @@ def _build_lang_cat_heatmap(df_mat: pd.DataFrame) -> go.Figure:
     )
     fig.update_layout(
         height=400,
-        margin=dict(l=90, r=24, t=20, b=52),
+        margin=dict(l=16, r=24, t=20, b=36),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FFFFFF",
-        font=dict(family="Inter, sans-serif", color="#18181B"),
-        yaxis=dict(autorange="reversed"),
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
+        xaxis=dict(automargin=True),
+        yaxis=dict(autorange="reversed", automargin=True),
     )
     return fig
 
@@ -1329,7 +1664,7 @@ def _build_cultural_bridge_radial_fig(bridges: List[dict], active_bridge: dict, 
                 y=-r_val - 0.055,
                 text=lbl,
                 showarrow=False,
-                font=dict(size=9.5, family="JetBrains Mono, monospace", color="#78716C"),
+                font=dict(size=9.5, family="JetBrains Mono, monospace", color="#57534E"),
             )
 
         siblings = active_bridge["soul_siblings"]
@@ -1440,7 +1775,7 @@ def _build_cultural_bridge_radial_fig(bridges: List[dict], active_bridge: dict, 
                 marker=dict(size=28, color="#18181B", line=dict(width=3, color="#FAF9F6")),
                 text=[f"{active_bridge['romanized']}<br>({active_bridge['native_script']})"],
                 textposition="bottom center",
-                textfont=dict(size=12, color="#18181B", family="Inter, sans-serif"),
+                textfont=dict(size=12, color="#18181B", family=PLOTLY_FONT_STACK),
                 customdata=[[active_bridge["indian_language"], active_bridge["domain"], active_bridge["indian_essence"]]],
                 hovertemplate=(
                     "<b>%{text}</b> · %{customdata[0]}<br>"
@@ -1456,7 +1791,7 @@ def _build_cultural_bridge_radial_fig(bridges: List[dict], active_bridge: dict, 
             margin=dict(l=24, r=24, t=36, b=24),
             paper_bgcolor="#FFFFFF",
             plot_bgcolor="#FAF9F6",
-            font=dict(family="Inter, sans-serif", color="#18181B"),
+            font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10.5)),
             xaxis=dict(range=[-1.45, 1.45], visible=False),
             yaxis=dict(range=[-1.35, 1.25], visible=False, scaleanchor="x", scaleratio=1),
@@ -1544,7 +1879,7 @@ def _build_cultural_bridge_radial_fig(bridges: List[dict], active_bridge: dict, 
         margin=dict(l=20, r=20, t=38, b=20),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FAF9F6",
-        font=dict(family="Inter, sans-serif", color="#18181B"),
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5, font=dict(size=10.5)),
         xaxis=dict(range=[-1.78, 1.78], visible=False),
         yaxis=dict(range=[-1.75, 1.75], visible=False, scaleanchor="x", scaleratio=1),
@@ -1565,7 +1900,7 @@ def _build_harm_reduction_fig(domain_cases: List[dict], domain_name: str) -> go.
             x=naive_vals,
             orientation="h",
             name="Naive English-Centric AI Drift",
-            marker_color="#C2410C",
+            marker=_bar_marker("#C2410C", ""),
             text=[f"{v:.2f}" for v in naive_vals],
             textposition="outside",
             textfont=dict(family="JetBrains Mono, monospace", size=10.5, color="#9A3412"),
@@ -1578,7 +1913,7 @@ def _build_harm_reduction_fig(domain_cases: List[dict], domain_name: str) -> go.
             x=safe_vals,
             orientation="h",
             name="With Safe Context Prompt",
-            marker_color="#0F766E",
+            marker=_bar_marker("#0F766E", "\\"),
             text=[f"{v:.2f}" for v in safe_vals],
             textposition="outside",
             textfont=dict(family="JetBrains Mono, monospace", size=10.5, color="#115E59"),
@@ -1588,13 +1923,13 @@ def _build_harm_reduction_fig(domain_cases: List[dict], domain_name: str) -> go.
     fig.update_layout(
         barmode="group",
         height=max(250, 78 * len(domain_cases)),
-        margin=dict(l=215, r=42, t=34, b=36),
+        margin=dict(l=16, r=46, t=34, b=36),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FAF9F6",
-        font=dict(family="Inter, sans-serif", color="#18181B"),
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
         legend=dict(orientation="h", yanchor="bottom", y=1.04, xanchor="left", x=0, font=dict(size=10.5)),
         xaxis=dict(title=f"Semantic Drift Risk — {domain_name} (1 − cos)", range=[0, 1.08], gridcolor="#E7E5E4"),
-        yaxis=dict(autorange="reversed"),
+        yaxis=dict(autorange="reversed", automargin=True),
     )
     return fig
 
@@ -1612,7 +1947,7 @@ def _build_proverb_comparison_fig(proverbs: List[dict]) -> go.Figure:
             x=lit_vals,
             orientation="h",
             name="Literal AI Metaphor Drift",
-            marker_color="#C2410C",
+            marker=_bar_marker("#C2410C", ""),
             text=[f"{v:.2f}" for v in lit_vals],
             textposition="outside",
             textfont=dict(family="JetBrains Mono, monospace", size=10, color="#9A3412"),
@@ -1625,7 +1960,7 @@ def _build_proverb_comparison_fig(proverbs: List[dict]) -> go.Figure:
             x=int_vals,
             orientation="h",
             name="Cultural-Intent Match Drift",
-            marker_color="#0F766E",
+            marker=_bar_marker("#0F766E", "\\"),
             text=[f"{v:.2f}" for v in int_vals],
             textposition="outside",
             textfont=dict(family="JetBrains Mono, monospace", size=10, color="#115E59"),
@@ -1635,67 +1970,714 @@ def _build_proverb_comparison_fig(proverbs: List[dict]) -> go.Figure:
     fig.update_layout(
         barmode="group",
         height=max(300, 42 * len(proverbs) + 60),
-        margin=dict(l=190, r=42, t=34, b=36),
+        margin=dict(l=16, r=46, t=34, b=36),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FAF9F6",
-        font=dict(family="Inter, sans-serif", color="#18181B"),
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
         legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0, font=dict(size=10.5)),
         xaxis=dict(title="Metaphor Drift (1 − Cosine Similarity)", range=[0, 1.08], gridcolor="#E7E5E4"),
-        yaxis=dict(autorange="reversed"),
+        yaxis=dict(autorange="reversed", automargin=True),
     )
     return fig
 
 
-def _build_kinship_drift_fig(items: List[dict], show_anchored: bool) -> go.Figure:
-    """Horizontal bar comparison of Western embedding drift vs. Cultural Anchor restoration on kinship terms."""
+def _build_kinship_drift_fig(
+    items: List[dict],
+    show_anchored: bool,
+    western_model: str = "all-MiniLM-L6-v2",
+    chart_lens: str = "drift",
+) -> go.Figure:
+    """
+    Interactive Plotly horizontal bar chart comparing Western embedding drift,
+    emotional warmth loss, and social hierarchy erasure on Indian kinship terms
+    vs. 1-sentence Cultural Anchor restoration.
+    """
     labels = [f"{k['term']}  →  “{k['collapsed_english']}”" for k in items]
-    west_vals = [float(k["unanchored_drift"]) for k in items]
+    fig = go.Figure()
+
+    if chart_lens == "warmth_hierarchy":
+        warmth_lost = [int(k["warmth_loss_pct"]) for k in items]
+        hier_lost = [int(k["hierarchy_loss_pct"]) for k in items]
+        restored_fid = [
+            round((int(k.get("anchored_warmth_pct", 93)) + int(k.get("anchored_hierarchy_pct", 95))) / 2.0, 1)
+            for k in items
+        ]
+
+        fig.add_trace(
+            go.Bar(
+                y=labels,
+                x=warmth_lost,
+                orientation="h",
+                name="Emotional Warmth Lost by English Collapse (%)",
+                marker=_bar_marker("#C2410C", ""),
+                text=[f"{v}%" for v in warmth_lost],
+                textposition="outside",
+                textfont=dict(family="JetBrains Mono, monospace", size=10, color="#9A3412"),
+                customdata=[[k["languages"], k["warmth_encoded"]] for k in items],
+                hovertemplate=(
+                    "<b>%{y}</b> (%{customdata[0]})<br>"
+                    "Emotional Warmth Lost: <b>%{x}%</b><br>"
+                    "<i>%{customdata[1]}</i><extra></extra>"
+                ),
+            )
+        )
+        fig.add_trace(
+            go.Bar(
+                y=labels,
+                x=hier_lost,
+                orientation="h",
+                name="Social Hierarchy & Lineage Erased (%)",
+                marker=_bar_marker("#B45309", "/"),
+                text=[f"{v}%" for v in hier_lost],
+                textposition="outside",
+                textfont=dict(family="JetBrains Mono, monospace", size=10, color="#78350F"),
+                customdata=[[k["languages"], k["hierarchy_encoded"]] for k in items],
+                hovertemplate=(
+                    "<b>%{y}</b> (%{customdata[0]})<br>"
+                    "Social Hierarchy & Lineage Lost: <b>%{x}%</b><br>"
+                    "<i>%{customdata[1]}</i><extra></extra>"
+                ),
+            )
+        )
+        if show_anchored:
+            fig.add_trace(
+                go.Bar(
+                    y=labels,
+                    x=restored_fid,
+                    orientation="h",
+                    name="Warmth & Hierarchy Restored via Cultural Anchor (%)",
+                    marker=_bar_marker("#0F766E", "\\"),
+                    text=[f"{v:.0f}%" for v in restored_fid],
+                    textposition="outside",
+                    textfont=dict(family="JetBrains Mono, monospace", size=10, color="#115E59"),
+                    customdata=[
+                        [k.get("anchored_warmth_pct", 93), k.get("anchored_hierarchy_pct", 95), k["cultural_anchor"]]
+                        for k in items
+                    ],
+                    hovertemplate=(
+                        "<b>%{y}</b> · Cultural Anchor Active<br>"
+                        "Restored Warmth: <b>%{customdata[0]}%</b> · Restored Hierarchy: <b>%{customdata[1]}%</b><br>"
+                        "%{customdata[2]}<extra></extra>"
+                    ),
+                )
+            )
+
+        fig.update_layout(
+            barmode="group",
+            height=max(290, 48 * len(items) + 80),
+            margin=dict(l=16, r=50, t=38, b=38),
+            paper_bgcolor="#FFFFFF",
+            plot_bgcolor="#FAF9F6",
+            font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
+            legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0, font=dict(size=10.5)),
+            xaxis=dict(title="Nuance Loss vs. Cultural Anchor Restoration (%)", range=[0, 112], gridcolor="#E7E5E4"),
+            yaxis=dict(autorange="reversed", automargin=True),
+        )
+        return fig
+
+    # Default Lens: Semantic Drift (1 - Cosine Similarity) across Western encoders vs. Cultural Anchor
+    mono_vals = [float(k["unanchored_drift"]) for k in items]
+    multi_vals = [float(k.get("multilingual_drift", k["unanchored_drift"] * 0.7)) for k in items]
     anc_vals = [float(k["anchored_drift"]) for k in items]
 
-    fig = go.Figure()
-    fig.add_trace(
-        go.Bar(
-            y=labels,
-            x=west_vals,
-            orientation="h",
-            name="Western Embedding Drift (Unanchored)",
-            marker_color="#C2410C",
-            text=[f"{v:.2f}" for v in west_vals],
-            textposition="outside",
-            textfont=dict(family="JetBrains Mono, monospace", size=10, color="#9A3412"),
-            customdata=[[k["languages"], k["warmth_loss_pct"], k["hierarchy_loss_pct"]] for k in items],
-            hovertemplate=(
-                "<b>%{y}</b><br>"
-                "Languages: %{customdata[0]}<br>"
-                "Western Drift: <b>%{x:.3f}</b><br>"
-                "Warmth Lost: %{customdata[1]}% · Hierarchy Erased: %{customdata[2]}%<extra></extra>"
-            ),
+    if western_model in ("all-MiniLM-L6-v2", "both"):
+        fig.add_trace(
+            go.Bar(
+                y=labels,
+                x=mono_vals,
+                orientation="h",
+                name="Western English-Only Drift (all-MiniLM-L6-v2)",
+                marker=_bar_marker("#C2410C", ""),
+                text=[f"{v:.2f}" for v in mono_vals],
+                textposition="outside",
+                textfont=dict(family="JetBrains Mono, monospace", size=10, color="#9A3412"),
+                customdata=[[k["languages"], k["warmth_loss_pct"], k["hierarchy_loss_pct"], k["native_scripts"]] for k in items],
+                hovertemplate=(
+                    "<b>%{y}</b> (%{customdata[3]})<br>"
+                    "Languages: %{customdata[0]}<br>"
+                    "all-MiniLM-L6-v2 Drift: <b>%{x:.3f}</b><br>"
+                    "Warmth Lost: <b>%{customdata[1]}%</b> · Hierarchy Erased: <b>%{customdata[2]}%</b><extra></extra>"
+                ),
+            )
         )
-    )
+    if western_model in ("paraphrase-multilingual-MiniLM-L12-v2", "both"):
+        fig.add_trace(
+            go.Bar(
+                y=labels,
+                x=multi_vals,
+                orientation="h",
+                name="English-Pivoted Multilingual Drift (MiniLM-L12)",
+                marker=_bar_marker("#B45309", "/"),
+                text=[f"{v:.2f}" for v in multi_vals],
+                textposition="outside",
+                textfont=dict(family="JetBrains Mono, monospace", size=10, color="#78350F"),
+                customdata=[[k["languages"], k["warmth_loss_pct"], k["hierarchy_loss_pct"]] for k in items],
+                hovertemplate=(
+                    "<b>%{y}</b><br>"
+                    "Languages: %{customdata[0]}<br>"
+                    "Multilingual Pivot Drift: <b>%{x:.3f}</b> (still collapses kinship bucket)<br>"
+                    "Warmth Lost: %{customdata[1]}% · Hierarchy Erased: %{customdata[2]}%<extra></extra>"
+                ),
+            )
+        )
     if show_anchored:
+        base_for_cut = multi_vals if western_model == "paraphrase-multilingual-MiniLM-L12-v2" else mono_vals
+        cuts = [((b - a) / max(b, 1e-6)) * 100.0 for b, a in zip(base_for_cut, anc_vals)]
         fig.add_trace(
             go.Bar(
                 y=labels,
                 x=anc_vals,
                 orientation="h",
-                name="With Cultural Anchor (Restored)",
-                marker_color="#0F766E",
-                text=[f"{v:.2f}" for v in anc_vals],
+                name="With Cultural Anchor (Warmth & Hierarchy Restored)",
+                marker=_bar_marker("#0F766E", "\\"),
+                text=[f"{v:.2f} (−{c:.0f}%)" for v, c in zip(anc_vals, cuts)],
                 textposition="outside",
-                textfont=dict(family="JetBrains Mono, monospace", size=10, color="#115E59"),
-                hovertemplate="<b>%{y}</b><br>Anchored Drift: <b>%{x:.3f}</b><extra></extra>",
+                textfont=dict(family="JetBrains Mono, monospace", size=9.8, color="#115E59"),
+                customdata=[
+                    [k.get("anchored_warmth_pct", 93), k.get("anchored_hierarchy_pct", 95), k["cultural_anchor"]]
+                    for k in items
+                ],
+                hovertemplate=(
+                    "<b>%{y}</b> · Cultural Anchor Restored<br>"
+                    "Anchored Drift: <b>%{x:.3f}</b><br>"
+                    "Warmth Preserved: <b>%{customdata[0]}%</b> · Hierarchy Preserved: <b>%{customdata[1]}%</b><br>"
+                    "%{customdata[2]}<extra></extra>"
+                ),
             )
         )
+
+    fig.add_vline(
+        x=0.25,
+        line_width=1.3,
+        line_dash="dot",
+        line_color="#0F766E",
+        annotation_text="Preserved Zone (≤ 0.25)",
+        annotation_position="bottom right",
+        annotation_font=dict(family="JetBrains Mono, monospace", size=9.5, color="#0F766E"),
+    )
+
+    row_px = 48 if western_model == "both" else 41
     fig.update_layout(
         barmode="group",
-        height=max(260, 40 * len(items) + 75),
-        margin=dict(l=215, r=42, t=34, b=36),
+        height=max(280, row_px * len(items) + 82),
+        margin=dict(l=16, r=68, t=38, b=38),
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FAF9F6",
-        font=dict(family="Inter, sans-serif", color="#18181B"),
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
         legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0, font=dict(size=10.5)),
-        xaxis=dict(title="Semantic Drift (1 − Cosine Similarity)", range=[0, 1.08], gridcolor="#E7E5E4"),
-        yaxis=dict(autorange="reversed"),
+        xaxis=dict(title="Semantic Drift (1 − Cosine Similarity)", range=[0, 1.12], gridcolor="#E7E5E4"),
+        yaxis=dict(autorange="reversed", automargin=True),
+    )
+    return fig
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def _extract_arc_landmarks(_data: dict | None = None) -> List[dict]:
+    """Pull real empirical cosine similarities for Indian idioms, controls, and anchored repair."""
+    data = _data if _data is not None else load_benchmarks()
+    cmap = {c["id"]: c for c in data["concepts"]}
+    ctrl_map = {c["id"]: c for c in data["controls"]}
+    landmarks: List[dict] = []
+
+    unanchored_ids = [
+        ("bn_adda", "Adda"),
+        ("ta_paavam", "Paavam"),
+        ("ta_thinai", "Thinai"),
+        ("kn_mungaru", "Mungaru"),
+        ("kn_abhimana", "Abhimana"),
+        ("hi_viraha", "Viraha"),
+        ("hi_bhaiya", "Bhaiya"),
+    ]
+    for cid, short_name in unanchored_ids:
+        c = cmap.get(cid)
+        if not c:
+            continue
+        m = c["models"]["all-MiniLM-L6-v2"]
+        s = max(-1.0, min(1.0, float(m["sim_orig_en"])))
+        landmarks.append({
+            "label": short_name,
+            "full_label": f"{c['romanized']} ({c['language']} · MiniLM-L6)",
+            "group": "Unanchored Idiom (all-MiniLM-L6-v2)",
+            "gloss": c["english_gloss"],
+            "cos": s,
+            "theta": round(math.degrees(math.acos(s)), 1),
+            "drift": float(m["triangle_drift"]),
+            "x": s,
+            "y": math.sqrt(max(0.0, 1.0 - s * s)),
+            "color": "#C2410C",
+        })
+
+    # Multilingual midpoint for Abhimana
+    ab = cmap.get("kn_abhimana")
+    if ab:
+        m_ml = ab["models"]["paraphrase-multilingual-MiniLM-L12-v2"]
+        s_ml = max(-1.0, min(1.0, float(m_ml["sim_orig_en"])))
+        landmarks.append({
+            "label": "Abhimana (L12)",
+            "full_label": "Abhimana (Kannada · Multilingual MiniLM-L12)",
+            "group": "Multilingual Model (MiniLM-L12)",
+            "gloss": ab["english_gloss"],
+            "cos": s_ml,
+            "theta": round(math.degrees(math.acos(s_ml)), 1),
+            "drift": float(m_ml["triangle_drift"]),
+            "x": s_ml,
+            "y": math.sqrt(max(0.0, 1.0 - s_ml * s_ml)),
+            "color": "#B45309",
+        })
+
+        # Culturally Anchored Hop-1 retention for Abhimana
+        h1 = ab["models"]["all-MiniLM-L6-v2"]["hops_anchored"][1]
+        s_an = max(-1.0, min(1.0, float(h1["cosine_retention"])))
+        landmarks.append({
+            "label": "Abhimana (+Anchor)",
+            "full_label": "Abhimana (Kannada · +1-Sentence Cultural Anchor)",
+            "group": "Cultural Anchor Repair",
+            "gloss": "protective loyal belonging",
+            "cos": s_an,
+            "theta": round(math.degrees(math.acos(s_an)), 1),
+            "drift": float(h1["drift"]),
+            "x": s_an,
+            "y": math.sqrt(max(0.0, 1.0 - s_an * s_an)),
+            "color": "#0F766E",
+        })
+
+    # Literal control noun
+    kn_ctrl = ctrl_map.get("ctrl_kannada")
+    if kn_ctrl:
+        mc = kn_ctrl["models"]["all-MiniLM-L6-v2"]
+        sc = max(-1.0, min(1.0, float(mc["sim_orig_en"])))
+        landmarks.append({
+            "label": "Kudiyuva Neeru",
+            "full_label": "Kudiyuva Neeru (Kannada Literal Control)",
+            "group": "Literal Control",
+            "gloss": kn_ctrl["english_gloss"],
+            "cos": sc,
+            "theta": round(math.degrees(math.acos(sc)), 1),
+            "drift": float(mc["triangle_drift"]),
+            "x": sc,
+            "y": math.sqrt(max(0.0, 1.0 - sc * sc)),
+            "color": "#0F766E",
+        })
+
+    return landmarks
+
+
+def _build_geometry_intuition_fig(s_val: float, landmarks: List[dict]) -> go.Figure:
+    """Interactive 2D unit-circle Plotly visualizer linking cosine similarity s, angle theta, and D_triangle."""
+    s = max(-1.0, min(1.0, float(s_val)))
+    theta_rad = math.acos(s)
+    theta_deg = math.degrees(theta_rad)
+    vx, vy = s, math.sqrt(max(0.0, 1.0 - s * s))
+    tb_rad = 0.86 * theta_rad
+    bx, by = math.cos(tb_rad), math.sin(tb_rad)
+
+    if s >= 0.70:
+        active_col, fill_rgba = "#0F766E", "rgba(15, 118, 110, 0.13)"
+    elif s >= 0.35:
+        active_col, fill_rgba = "#B45309", "rgba(180, 83, 9, 0.13)"
+    elif s >= 0.0:
+        active_col, fill_rgba = "#C2410C", "rgba(194, 65, 12, 0.14)"
+    else:
+        active_col, fill_rgba = "#991B1B", "rgba(153, 27, 27, 0.14)"
+
+    fig = go.Figure()
+
+    # Faint lower unit semicircle for visual balance
+    low_t = np.linspace(np.pi, 2 * np.pi, 80)
+    fig.add_trace(
+        go.Scatter(
+            x=np.cos(low_t),
+            y=np.sin(low_t),
+            mode="lines",
+            line=dict(color="rgba(168, 162, 158, 0.35)", width=1.1, dash="dot"),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+
+    # Color-zoned upper unit semicircle arcs
+    zones = [
+        (0, 45, "rgba(15, 118, 110, 0.55)", "solid"),
+        (45, 70, "rgba(180, 83, 9, 0.55)", "solid"),
+        (70, 90, "rgba(194, 65, 12, 0.65)", "solid"),
+        (90, 180, "rgba(153, 27, 27, 0.45)", "dash"),
+    ]
+    for d0, d1, zcol, zdash in zones:
+        zt = np.radians(np.linspace(d0, d1, 40))
+        fig.add_trace(
+            go.Scatter(
+                x=np.cos(zt),
+                y=np.sin(zt),
+                mode="lines",
+                line=dict(color=zcol, width=4.0, dash=zdash),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+
+    # Shaded Three-Way Semantic Distortion Triangle
+    fig.add_trace(
+        go.Scatter(
+            x=[1.0, vx, bx, 1.0],
+            y=[0.0, vy, by, 0.0],
+            mode="lines",
+            fill="toself",
+            fillcolor=fill_rgba,
+            line=dict(color="rgba(120, 113, 108, 0.55)", width=1.3, dash="dot"),
+            name="Three-Way Distortion Triangle",
+            hovertemplate="<b>Three-Way Triangle</b><br>Links v_orig, v_en, and v_back on the unit circle.<extra></extra>",
+        )
+    )
+
+    # Cosine projection lines (dropped perpendicular + x-axis projection segment)
+    fig.add_trace(
+        go.Scatter(
+            x=[vx, vx],
+            y=[vy, 0.0],
+            mode="lines",
+            line=dict(color=active_col, width=1.3, dash="dash"),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[0.0, vx],
+            y=[0.0, 0.0],
+            mode="lines",
+            line=dict(color=active_col, width=3.2),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+
+    # Angle theta arc
+    arc_t = np.linspace(0.0, max(theta_rad, 0.02), 45)
+    r_arc = 0.27
+    fig.add_trace(
+        go.Scatter(
+            x=r_arc * np.cos(arc_t),
+            y=r_arc * np.sin(arc_t),
+            mode="lines",
+            line=dict(color="#44403C", width=1.8),
+            hoverinfo="skip",
+            showlegend=False,
+        )
+    )
+    mid_ang = theta_rad / 2.0
+    fig.add_annotation(
+        x=(r_arc + 0.13) * math.cos(mid_ang),
+        y=max(0.07, (r_arc + 0.13) * math.sin(mid_ang)),
+        text=f"θ = {theta_deg:.1f}°",
+        showarrow=False,
+        font=dict(family="JetBrains Mono, monospace", size=10.5, color="#18181B"),
+    )
+
+    # Benchmark landmarks on the unit-circle arc
+    for grp_name, grp_color in [
+        ("Unanchored Idiom (all-MiniLM-L6-v2)", "#C2410C"),
+        ("Multilingual Model (MiniLM-L12)", "#B45309"),
+        ("Literal Control", "#0F766E"),
+        ("Cultural Anchor Repair", "#0F766E"),
+    ]:
+        sub = [lm for lm in landmarks if lm["group"] == grp_name]
+        if not sub:
+            continue
+        fig.add_trace(
+            go.Scatter(
+                x=[lm["x"] for lm in sub],
+                y=[lm["y"] for lm in sub],
+                mode="markers",
+                name=grp_name,
+                marker=dict(
+                    size=10 if grp_name != "Cultural Anchor Repair" else 11.5,
+                    symbol="diamond" if grp_name == "Cultural Anchor Repair" else "circle",
+                    color=grp_color,
+                    line=dict(width=1.4, color="#FFFFFF"),
+                ),
+                customdata=[[lm["full_label"], lm["gloss"], lm["cos"], lm["theta"], lm["drift"]] for lm in sub],
+                hovertemplate=(
+                    "<b>%{customdata[0]}</b><br>"
+                    "Gloss: <i>“%{customdata[1]}”</i><br>"
+                    "cos = <b>%{customdata[2]:+.3f}</b> · θ = <b>%{customdata[3]:.1f}°</b><br>"
+                    "Triangle Drift: <b>%{customdata[4]:.3f}</b><extra></extra>"
+                ),
+            )
+        )
+
+    # Highlight ring on nearest landmark
+    if landmarks:
+        nearest = min(landmarks, key=lambda lm: abs(lm["cos"] - s))
+        fig.add_trace(
+            go.Scatter(
+                x=[nearest["x"]],
+                y=[nearest["y"]],
+                mode="markers",
+                marker=dict(size=18, color="rgba(0,0,0,0)", line=dict(width=2.0, color=nearest["color"])),
+                hoverinfo="skip",
+                showlegend=False,
+            )
+        )
+
+    # Unit vectors: v_orig, v_back, v_en
+    fig.add_trace(
+        go.Scatter(
+            x=[0.0, bx],
+            y=[0.0, by],
+            mode="lines+markers",
+            name="v_back (Back-Translation)",
+            line=dict(color="#57534E", width=1.8, dash="dash"),
+            marker=dict(size=[4, 8], color="#57534E"),
+            hovertemplate=f"<b>v_back</b><br>cos(v_orig, v_back) = <b>{bx:+.3f}</b><extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[0.0, 1.0],
+            y=[0.0, 0.0],
+            mode="lines+markers+text",
+            name="v_orig (Native Origin)",
+            line=dict(color="#0F766E", width=3.2),
+            marker=dict(size=[5, 11], color="#0F766E", line=dict(width=1.6, color="#FFFFFF")),
+            text=["", "v_orig (1, 0)"],
+            textposition="bottom right",
+            textfont=dict(family="JetBrains Mono, monospace", size=10, color="#0F766E"),
+            hovertemplate="<b>v_orig</b> = (1.00, 0.00)<br>Authentic native meaning<extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=[0.0, vx],
+            y=[0.0, vy],
+            mode="lines+markers+text",
+            name="v_en (English Pivot)",
+            line=dict(color=active_col, width=3.6),
+            marker=dict(size=[5, 13], color=active_col, line=dict(width=2, color="#FFFFFF")),
+            text=["", f"v_en<br>s={s:+.2f}"],
+            textposition="top center" if vy >= 0.15 else "top left",
+            textfont=dict(family="JetBrains Mono, monospace", size=10, color=active_col),
+            hovertemplate=f"<b>v_en</b> = ({vx:+.3f}, {vy:.3f})<br>Angle θ = <b>{theta_deg:.1f}°</b><extra></extra>",
+        )
+    )
+
+    # Non-overlapping arc cluster callouts
+    fig.add_annotation(
+        x=0.14, y=1.13, text="Unanchored Idioms<br>(78°–86°)", showarrow=False,
+        font=dict(size=9.5, family="JetBrains Mono, monospace", color="#9A3412"),
+    )
+    fig.add_annotation(
+        x=0.98, y=0.82, text="Literal Control (~41°)<br>+ Anchor (~33°)", showarrow=False,
+        font=dict(size=9.5, family="JetBrains Mono, monospace", color="#0F766E"),
+    )
+    fig.add_annotation(
+        x=-0.78, y=0.92, text="Polarity Inversion<br>(θ > 90°, s < 0)", showarrow=False,
+        font=dict(size=9.5, family="JetBrains Mono, monospace", color="#991B1B"),
+    )
+
+    fig.update_layout(
+        height=395,
+        margin=dict(l=22, r=22, t=42, b=24),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="center", x=0.5, font=dict(size=9.6)),
+        xaxis=dict(range=[-1.35, 1.38], zeroline=True, zerolinecolor="#D6D3D1", gridcolor="#E7E5E4", title="cos θ  (s)"),
+        yaxis=dict(range=[-0.38, 1.28], zeroline=True, zerolinecolor="#D6D3D1", gridcolor="#E7E5E4", scaleanchor="x", scaleratio=1, title="sin θ"),
+    )
+    return fig
+
+
+def _build_drift_distribution_fig(
+    records: List[dict],
+    view_axis: str,
+    plot_style: str,
+    langs_order: List[str],
+    models_meta: dict,
+) -> go.Figure:
+    """
+    Statistical Box-and-Whisker / Violin distribution visualizer comparing drift
+    across all 9 languages × 3 models (or 3 models + Cultural Anchor Repair),
+    revealing median, IQR, mean ± SD, and worst-case cultural outliers.
+    """
+    fig = go.Figure()
+    fill_alpha = {
+        "#C2410C": "rgba(194, 65, 12, 0.24)",
+        "#B45309": "rgba(180, 83, 9, 0.24)",
+        "#1E3A8A": "rgba(30, 58, 138, 0.22)",
+        "#0F766E": "rgba(15, 118, 110, 0.24)",
+    }
+
+    if view_axis == "9_langs_x_3_models":
+        model_order = list(models_meta.keys())
+        m_symbols = ["circle", "square", "diamond", "triangle-up"]
+        for m_idx, mk in enumerate(model_order):
+            mm = models_meta[mk]
+            col = mm["color"]
+            m_sym = m_symbols[m_idx % len(m_symbols)]
+            sub = [r for r in records if r["model_key"] == mk]
+            if not sub:
+                continue
+            xs = [r["language"] for r in sub]
+            ys = [r["drift"] for r in sub]
+            cds = [[r["romanized"], r["native"], r["category"], r["english_gloss"], r["repair_gain_pct"]] for r in sub]
+            ht = (
+                "<b>%{customdata[0]}</b> (%{customdata[1]})<br>"
+                f"{mm['short_label']} · %{{x}}<br>"
+                "Category: %{customdata[2]}<br>"
+                "Gloss: <i>“%{customdata[3]}”</i><br>"
+                "Drift: <b>%{y:.4f}</b> · Anchor Cut: −%{customdata[4]:.1f}%<extra></extra>"
+            )
+            if plot_style == "violin":
+                fig.add_trace(
+                    go.Violin(
+                        x=xs,
+                        y=ys,
+                        name=mm["short_label"],
+                        line_color=col,
+                        fillcolor=fill_alpha.get(col, "rgba(68,64,60,0.2)"),
+                        opacity=0.86,
+                        box_visible=True,
+                        meanline_visible=True,
+                        points="all",
+                        pointpos=0,
+                        jitter=0.18,
+                        spanmode="hard",
+                        marker=dict(size=4.8, opacity=0.72, symbol=m_sym),
+                        customdata=cds,
+                        hovertemplate=ht,
+                    )
+                )
+            else:
+                fig.add_trace(
+                    go.Box(
+                        x=xs,
+                        y=ys,
+                        name=mm["short_label"],
+                        marker_color=col,
+                        fillcolor=fill_alpha.get(col, "rgba(68,64,60,0.2)"),
+                        boxmean="sd",
+                        boxpoints="all",
+                        jitter=0.25,
+                        pointpos=0,
+                        marker=dict(size=5.0, opacity=0.75, symbol=m_sym),
+                        customdata=cds,
+                        hovertemplate=ht,
+                    )
+                )
+
+        # Callout for worst-case cultural outlier in baseline model
+        base_recs = [r for r in records if r["model_key"] == "all-MiniLM-L6-v2"]
+        if base_recs:
+            worst = max(base_recs, key=lambda r: r["drift"])
+            fig.add_annotation(
+                x=worst["language"],
+                y=worst["drift"],
+                text=f"Worst Outlier: {worst['romanized']} ({worst['drift']:.3f})",
+                showarrow=True,
+                arrowhead=2,
+                ax=28,
+                ay=-28,
+                bgcolor="#FFF7ED",
+                bordercolor="#FDBA74",
+                borderwidth=1,
+                font=dict(family="JetBrains Mono, monospace", size=9.5, color="#9A3412"),
+            )
+
+        fig.add_hline(
+            y=0.25,
+            line_dash="dot",
+            line_color="#0F766E",
+            line_width=1.3,
+            annotation_text="Preserved Zone (≤ 0.25)",
+            annotation_position="bottom right",
+            annotation_font=dict(family="JetBrains Mono, monospace", size=9.5, color="#0F766E"),
+        )
+        fig.update_layout(
+            boxmode="group" if plot_style == "box" else None,
+            violinmode="group" if plot_style == "violin" else None,
+            height=475,
+            margin=dict(l=54, r=24, t=42, b=52),
+            paper_bgcolor="#FFFFFF",
+            plot_bgcolor="#FAF9F6",
+            font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10.5)),
+            xaxis=dict(title="Indian Language", categoryorder="array", categoryarray=langs_order, gridcolor="#E7E5E4"),
+            yaxis=dict(title="Three-Way Triangle Drift (1 − cos)", range=[0.0, 1.06], gridcolor="#E7E5E4"),
+        )
+        return fig
+
+    # Full-corpus 3 models + Cultural Anchor Repair comparison
+    series_specs = [
+        ("all-MiniLM-L6-v2 (Unanchored)", [r for r in records if r["model_key"] == "all-MiniLM-L6-v2"], "drift", "#C2410C", "circle"),
+        ("Multilingual MiniLM-L12", [r for r in records if r["model_key"] == "paraphrase-multilingual-MiniLM-L12-v2"], "drift", "#B45309", "square"),
+        ("IndicBERTv2 / LaBSE", [r for r in records if r["model_key"] == "IndicBERTv2 / LaBSE"], "drift", "#1E3A8A", "diamond"),
+        ("MiniLM-L6 + Cultural Anchor", [r for r in records if r["model_key"] == "all-MiniLM-L6-v2"], "anchored_drift", "#0F766E", "triangle-up"),
+    ]
+    for s_lbl, sub, val_key, col, m_sym in series_specs:
+        if not sub:
+            continue
+        ys = [r[val_key] for r in sub]
+        cds = [[r["romanized"], r["language"], r["category"], r["english_gloss"]] for r in sub]
+        ht = (
+            "<b>%{customdata[0]}</b> (%{customdata[1]})<br>"
+            f"{s_lbl}<br>"
+            "Category: %{customdata[2]} · Gloss: <i>“%{customdata[3]}”</i><br>"
+            "Drift: <b>%{y:.4f}</b><extra></extra>"
+        )
+        if plot_style == "violin":
+            fig.add_trace(
+                go.Violin(
+                    x=[s_lbl] * len(ys),
+                    y=ys,
+                    name=s_lbl,
+                    line_color=col,
+                    fillcolor=fill_alpha.get(col, "rgba(68,64,60,0.2)"),
+                    box_visible=True,
+                    meanline_visible=True,
+                    points="all",
+                    jitter=0.22,
+                    spanmode="hard",
+                    marker=dict(size=5.5, opacity=0.72, symbol=m_sym),
+                    customdata=cds,
+                    hovertemplate=ht,
+                )
+            )
+        else:
+            fig.add_trace(
+                go.Box(
+                    x=[s_lbl] * len(ys),
+                    y=ys,
+                    name=s_lbl,
+                    marker_color=col,
+                    fillcolor=fill_alpha.get(col, "rgba(68,64,60,0.2)"),
+                    boxmean="sd",
+                    boxpoints="all",
+                    jitter=0.26,
+                    pointpos=0,
+                    marker=dict(size=5.8, opacity=0.75, symbol=m_sym),
+                    customdata=cds,
+                    hovertemplate=ht,
+                )
+            )
+
+    fig.add_hline(
+        y=0.25,
+        line_dash="dot",
+        line_color="#0F766E",
+        line_width=1.3,
+        annotation_text="Preserved Zone (≤ 0.25)",
+        annotation_position="bottom right",
+        annotation_font=dict(family="JetBrains Mono, monospace", size=9.5, color="#0F766E"),
+    )
+    fig.update_layout(
+        height=445,
+        margin=dict(l=54, r=24, t=42, b=52),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family=PLOTLY_FONT_STACK, color="#18181B"),
+        showlegend=False,
+        xaxis=dict(title="Encoder Architecture / Mitigation Strategy", gridcolor="#E7E5E4"),
+        yaxis=dict(title="Semantic Drift (1 − cos)", range=[0.0, 1.06], gridcolor="#E7E5E4"),
     )
     return fig
 
@@ -1738,6 +2720,12 @@ def main() -> None:
         st.session_state["bridge_view_radio"] = "Focused Radial Empathy Network"
     if "kin_anchor_toggle" not in st.session_state:
         st.session_state["kin_anchor_toggle"] = True
+    if "quiz_idx" not in st.session_state:
+        st.session_state["quiz_idx"] = 0
+    if "quiz_answers" not in st.session_state:
+        st.session_state["quiz_answers"] = {}
+    if "geom_cos_slider" not in st.session_state:
+        st.session_state["geom_cos_slider"] = 0.14
 
     # ── Top Accessibility & Rural Connectivity Bar ───────────────────────────
     ab_left, ab_right = st.columns([2.25, 1.15])
@@ -1763,7 +2751,7 @@ def main() -> None:
         )
 
     # Keep active tab label synchronized cleanly across language switches & tour clicks
-    tab_labels = [t(f"tab_{i}", lang) for i in range(1, 9)]
+    tab_labels = [t(f"tab_{i}", lang) for i in range(1, 10)]
     tabs_sig = inspect.signature(st.tabs).parameters
     supports_tab_key = "key" in tabs_sig and "on_change" in tabs_sig
     if supports_tab_key:
@@ -1771,7 +2759,9 @@ def main() -> None:
         if cur_tab in tab_labels:
             st.session_state["_tab_idx"] = tab_labels.index(cur_tab)
         else:
-            st.session_state["main_tabs"] = tab_labels[st.session_state["_tab_idx"]]
+            idx = min(st.session_state.get("_tab_idx", 0), len(tab_labels) - 1)
+            st.session_state["_tab_idx"] = idx
+            st.session_state["main_tabs"] = tab_labels[idx]
 
     # ── Dismissible 60-Second Guided Research Tour Banner ────────────────────
     if not st.session_state["tour_dismissed"]:
@@ -1869,14 +2859,191 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
+    # ── 1-Click "Download 1-Page Research Brief" Ribbon ─────────────────────
+    try:
+        brief_html_bytes, brief_md_bytes = build_one_page_research_brief()
+    except Exception:
+        brief_html_bytes, brief_md_bytes = b"", b""
+    if brief_html_bytes and brief_md_bytes:
+        br_c1, br_c2, br_c3 = st.columns([2.05, 1.35, 0.65])
+        with br_c1:
+            st.markdown(f'<div class="brief-ribbon">{t("brief_bar_label", lang)}</div>', unsafe_allow_html=True)
+        with br_c2:
+            st.download_button(
+                t("brief_btn_html", lang),
+                data=brief_html_bytes,
+                file_name="cultural_blind_spots_1page_research_brief.html",
+                mime="text/html",
+                key="hero_brief_html_btn",
+                type="primary",
+                **_fw(st.download_button),
+            )
+        with br_c3:
+            st.download_button(
+                "Brief (.md)",
+                data=brief_md_bytes,
+                file_name="cultural_blind_spots_1page_research_brief.md",
+                mime="text/markdown",
+                key="hero_brief_md_btn",
+                **_fw(st.download_button),
+            )
+
+    # ── Optional 30-Second "Test Your Cultural Lens" Mini-Challenge ────────
+    try:
+        quiz_data = load_cultural_lens_quiz()
+        quiz_questions = quiz_data.get("questions", [])
+    except Exception:
+        quiz_questions = []
+
+    if quiz_questions:
+        with st.expander(f"✦ {t('quiz_title', lang)}", expanded=False):
+            ans_map: Dict[int, int] = st.session_state["quiz_answers"]
+            correct_cnt = sum(
+                1 for i, q_item in enumerate(quiz_questions)
+                if ans_map.get(i) == q_item["correct"]
+            )
+            st.caption(t("quiz_sub", lang))
+
+            # Compact question switcher + live score pill
+            q_cols = st.columns([1.05, 1.05, 1.05, 1.35])
+            for i, q_item in enumerate(quiz_questions):
+                marker = ""
+                if i in ans_map:
+                    marker = " ✓" if ans_map[i] == q_item["correct"] else " ●"
+                with q_cols[i]:
+                    if st.button(
+                        f"{i + 1} · {q_item['language']}{marker}",
+                        key=f"quiz_nav_btn_{i}",
+                        type="primary" if i == st.session_state["quiz_idx"] else "secondary",
+                        **_fw(st.button),
+                    ):
+                        st.session_state["quiz_idx"] = i
+                        st.rerun()
+            with q_cols[3]:
+                st.markdown(
+                    f'<div style="text-align:right;padding-top:0.42rem;">'
+                    f'<span class="tag-pill">Answered: {len(ans_map)}/{len(quiz_questions)} · Score: {correct_cnt}/{len(quiz_questions)}</span>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+
+            q_idx = min(int(st.session_state["quiz_idx"]), len(quiz_questions) - 1)
+            aq = quiz_questions[q_idx]
+
+            st.markdown(
+                f"""
+<div class="quiz-moment-card">
+  <div class="lit-venue" style="margin-bottom:0.25rem;">Moment {q_idx + 1} of {len(quiz_questions)} · {html.escape(aq['language'])}</div>
+  <div style="font-size:0.90rem;color:#44403C;line-height:1.48;">{html.escape(aq['situation'])}</div>
+  <div style="margin-top:0.45rem;font-size:1.26rem;font-weight:600;color:#18181B;">“{html.escape(aq['native'])}”</div>
+  <div style="font-family:'Newsreader',Georgia,serif;font-style:italic;font-size:0.95rem;color:#57534E;margin-top:0.12rem;">{html.escape(aq['romanized'])}</div>
+  <div class="quiz-ai-flat"><b>What Flat Literal AI Says:</b> “{html.escape(aq['ai_literal'])}”</div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+            # 2x2 clickable option grid
+            letters = ("A", "B", "C", "D")
+            opt_row1 = st.columns(2)
+            opt_row2 = st.columns(2)
+            opt_grid = [opt_row1[0], opt_row1[1], opt_row2[0], opt_row2[1]]
+            for oi, opt_text in enumerate(aq["options"][:4]):
+                prefix = ""
+                btn_type = "secondary"
+                if q_idx in ans_map:
+                    if oi == aq["correct"]:
+                        prefix = "✓ "
+                    elif oi == ans_map[q_idx]:
+                        prefix = "✕ "
+                    if oi == ans_map[q_idx]:
+                        btn_type = "primary"
+                with opt_grid[oi]:
+                    if st.button(
+                        f"{prefix}{letters[oi]}. {opt_text}",
+                        key=f"quiz_opt_{q_idx}_{oi}",
+                        type=btn_type,
+                        **_fw(st.button),
+                    ):
+                        st.session_state["quiz_answers"][q_idx] = oi
+                        st.rerun()
+
+            # Instant warm explanation + live cosine drift reveal
+            if q_idx in ans_map:
+                user_pick = ans_map[q_idx]
+                is_right = user_pick == aq["correct"]
+                rev_cls = "correct" if is_right else "learn"
+                headline = (
+                    "✓ Spot on — you read the human moment!"
+                    if is_right
+                    else f"Literal English laid a trap — true meaning: “{html.escape(aq['options'][aq['correct']])}”"
+                )
+                angle_seg = (
+                    f" · θ = {aq['angular_shift_deg']:.1f}°"
+                    if aq.get("angular_shift_deg") is not None
+                    else ""
+                )
+                st.markdown(
+                    f"""
+<div class="quiz-reveal-box {rev_cls}">
+  <div style="font-weight:700;margin-bottom:0.28rem;">{headline}</div>
+  <div style="margin-bottom:0.5rem;">{html.escape(aq['explanation'])}</div>
+  <div style="display:flex;flex-wrap:wrap;gap:0.45rem;">
+    <span class="tag-pill" style="background:#FFFFFF;border-color:#FDBA74;color:#9A3412;">Literal AI Cosine Drift: <b>{aq['literal_drift']:.3f}</b> · cos(Orig, EN) = {aq['sim_orig_en']:.3f}{angle_seg}</span>
+    <span class="tag-pill" style="background:#FFFFFF;border-color:#99F6E4;color:#0F766E;">With Cultural Anchor: <b>{aq['anchored_drift']:.3f}</b> (−{aq['repair_gain_pct']:.1f}% drift cut)</span>
+  </div>
+</div>
+""",
+                    unsafe_allow_html=True,
+                )
+
+                qa_c1, qa_c2 = st.columns([1.2, 1.4])
+                with qa_c1:
+                    if q_idx < len(quiz_questions) - 1:
+                        if st.button(
+                            f"Next Moment ({q_idx + 2} of {len(quiz_questions)}) →",
+                            key=f"quiz_next_btn_{q_idx}",
+                            type="primary",
+                            **_fw(st.button),
+                        ):
+                            st.session_state["quiz_idx"] = q_idx + 1
+                            st.rerun()
+                with qa_c2:
+                    if st.button(
+                        f"Explore “{aq['romanized_term']}” in 5-Hop Telephone Lab →",
+                        key=f"quiz_jump_lab_{q_idx}",
+                        **_fw(st.button),
+                    ):
+                        st.session_state["t1_cat_filter"] = "All Categories"
+                        st.session_state["t1_concept_select"] = aq["benchmark_id"]
+                        st.session_state["_tab_idx"] = 0
+                        if supports_tab_key:
+                            st.session_state["main_tabs"] = tab_labels[0]
+                        st.rerun()
+
+            if len(ans_map) == len(quiz_questions):
+                mean_quiz_drift = float(np.mean([q["literal_drift"] for q in quiz_questions]))
+                st.markdown(
+                    f'<div class="quiz-complete-strip">'
+                    f'<b>Challenge Complete: {correct_cnt} / {len(quiz_questions)} moments decoded.</b> '
+                    f'Human listeners hear affection, empathy, and civic respect immediately — while unanchored '
+                    f'<code>all-MiniLM-L6-v2</code> embeddings average <b>{mean_quiz_drift:.3f} cosine drift</b> on these exact moments.'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button("↺ Reset 30-Second Challenge", key="quiz_reset_btn"):
+                    st.session_state["quiz_answers"] = {}
+                    st.session_state["quiz_idx"] = 0
+                    st.rerun()
+
     if supports_tab_key:
-        tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab_kit, tab3, tab4 = st.tabs(
+        tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab_kit, tab_kinship, tab3, tab4 = st.tabs(
             tab_labels,
             key="main_tabs",
             on_change="rerun",
         )
     else:
-        tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab_kit, tab3, tab4 = st.tabs(tab_labels)
+        tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab_kit, tab_kinship, tab3, tab4 = st.tabs(tab_labels)
 
     # ═════════════════════════════════════════════════════════════════════════
     # TAB 1 — MULTI-HOP "SEMANTIC TELEPHONE" SIMULATOR & TRIANGLE LAB
@@ -1955,6 +3122,13 @@ def main() -> None:
         )
 
         # Active Concept Editorial Card
+        tek_html = (
+            f'<div class="tek-banner"><b>🌿 Traditional Environmental Knowledge (TEK) at Risk '
+            f'({html.escape(concept.get("ecological_domain") or "Ecological Wisdom")}):</b> '
+            f'{html.escape(concept["tek_erosion"])}</div>'
+            if concept.get("tek_erosion")
+            else ""
+        )
         anchor_html = (
             f'<div class="anchor-banner"><b>✓ Cultural Anchor ACTIVE:</b> {html.escape(concept["anchor"])}</div>'
             if inject_anchor
@@ -1971,6 +3145,7 @@ def main() -> None:
     <span class="tag-pill">{html.escape(concept['language'])} · {html.escape(concept['category'])} · EN Gloss: “{html.escape(concept['english_gloss'])}”</span>
   </div>
   <p style="font-size:0.91rem;line-height:1.58;color:#44403C;margin:0.2rem 0 0 0;">{html.escape(concept['human_meaning'])}</p>
+  {tek_html}
   {anchor_html}
 </div>
 """,
@@ -2034,7 +3209,7 @@ def main() -> None:
             grade_cards.append(
                 f'<div class="grade-card" style="border-left:4px solid {mm["color"]};">'
                 f'<div><div style="font-size:0.84rem;font-weight:700;color:#18181B;">{html.escape(mm["short_label"])}</div>'
-                f'<div style="font-size:0.75rem;color:#78716C;">{html.escape(mm["params"])}</div>'
+                f'<div style="font-size:0.75rem;color:#57534E;">{html.escape(mm["params"])}</div>'
                 f'<div style="font-size:0.76rem;color:#44403C;margin-top:0.2rem;">Composite Score: <b>{md["radar_mean"]:.1f}/100</b></div></div>'
                 f'<div class="grade-letter" style="color:{mm["color"]};">{html.escape(md["grade"])}</div>'
                 f'</div>'
@@ -2053,13 +3228,28 @@ def main() -> None:
             unsafe_allow_html=True,
         )
 
-        # Quick Concept Picker for Instant Demo
-        xray_cid = st.selectbox(
-            "Load a Benchmark Concept into X-Ray",
-            options=list(concept_map.keys()),
-            format_func=lambda cid: f"{concept_map[cid]['language']} · {concept_map[cid]['romanized']} ({concept_map[cid]['native']}) [{concept_map[cid]['category']}]",
-            key="xray_preset_select",
-        )
+        # Quick Concept Picker with Dynamic Category Filter for Instant Demo
+        xray_cat_options = ["All Categories", *[cat for cat in data["categories"] if cat != "Literal Controls"]]
+        xr_c1, xr_c2 = st.columns([1.25, 2.25])
+        with xr_c1:
+            sel_xray_cat = st.selectbox(
+                "Filter X-Ray by Category",
+                options=xray_cat_options,
+                key="xray_cat_filter",
+            )
+        xray_filtered_ids = [
+            c["id"] for c in concepts
+            if sel_xray_cat == "All Categories" or c["category"] == sel_xray_cat
+        ]
+        if st.session_state.get("xray_preset_select") not in xray_filtered_ids:
+            st.session_state["xray_preset_select"] = xray_filtered_ids[0]
+        with xr_c2:
+            xray_cid = st.selectbox(
+                "Load a Benchmark Concept into X-Ray",
+                options=xray_filtered_ids,
+                format_func=lambda cid: f"{concept_map[cid]['language']} · {concept_map[cid]['romanized']} ({concept_map[cid]['native']}) [{concept_map[cid]['category']}]",
+                key="xray_preset_select",
+            )
         xc = concept_map[xray_cid]
         en_pills = _render_token_pills(xc["tokens_english"], lambda _: "tok-en")
         wp_pills = _render_token_pills(xc["tokens_wordpiece_native"], lambda t: "tok-frag" if t.startswith("##") else "")
@@ -2092,6 +3282,15 @@ def main() -> None:
 """,
             unsafe_allow_html=True,
         )
+        if xc.get("tek_erosion"):
+            st.markdown(
+                f'<div class="tek-banner" style="margin-top:-0.15rem;margin-bottom:0.85rem;">'
+                f'<b>🌿 Ecological Tokenization Impact ({html.escape(xc.get("ecological_domain") or "Ecological Wisdom")}):</b> '
+                f'{html.escape(xc["tek_erosion"])} Fragmenting the native term by <b>{m_base["fertility_ratio"]:.2f}×</b> '
+                f'further weakens its link to ecological context before attention even begins.'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
 
         # Live Custom Sentence Analyzer (Offline, <20ms)
         st.markdown(f'<div class="sec-h" style="margin-top:1.1rem;">{t("t2_live_h", lang)}</div>', unsafe_allow_html=True)
@@ -2115,7 +3314,11 @@ def main() -> None:
                 key="live_in_input",
             )
 
-        diag = analyze_custom_tokenization(custom_en, custom_in)
+        try:
+            diag = analyze_custom_tokenization(custom_en, custom_in)
+        except Exception:
+            st.caption("Showing default diagnostic — please try shorter text or standard Unicode.")
+            diag = analyze_custom_tokenization("", "")
         st.markdown(
             f"""
 <div class="kpi-grid-4">
@@ -2219,7 +3422,7 @@ def main() -> None:
     <div class="bridge-gloss">“{html.escape(ab["english_flattened_gloss"])}”</div>
     <span class="tag-pill" style="color:#9A3412;border-color:#FDBA74;background:#FFFFFF;">Drift Score: {ab["english_drift"]:.3f}</span>
     <p style="font-size:0.85rem;line-height:1.52;color:#44403C;margin:0.65rem 0 0.5rem 0;">{html.escape(ab["what_english_erases"])}</p>
-    <p style="font-size:0.80rem;line-height:1.45;color:#78716C;margin:0;"><b>{html.escape(ab["indian_language"])} essence ({html.escape(ab["native_script"])}):</b> {html.escape(ab["indian_essence"])}</p>
+    <p style="font-size:0.80rem;line-height:1.45;color:#57534E;margin:0;"><b>{html.escape(ab["indian_language"])} essence ({html.escape(ab["native_script"])}):</b> {html.escape(ab["indian_essence"])}</p>
   </div>
   <div>
     <div class="bridge-loss-title" style="color:#0F766E;">What Sister World Cultures Understand Instinctively</div>
@@ -2241,7 +3444,7 @@ def main() -> None:
                 mini_cards.append(
                     f'<div class="bridge-mini-card">'
                     f'<div class="lit-venue">{html.escape(b["indian_language"])} · {html.escape(b["domain"])}</div>'
-                    f'<div style="font-size:1.05rem;font-weight:700;color:#18181B;margin-top:0.2rem;">{html.escape(b["romanized"])} <span style="font-weight:500;color:#78716C;">({html.escape(b["native_script"])})</span></div>'
+                    f'<div style="font-size:1.05rem;font-weight:700;color:#18181B;margin-top:0.2rem;">{html.escape(b["romanized"])} <span style="font-weight:500;color:#57534E;">({html.escape(b["native_script"])})</span></div>'
                     f'<div style="font-size:0.78rem;color:#C2410C;margin-top:0.2rem;">EN flattens → “{html.escape(b["english_flattened_gloss"])}” ({b["english_drift"]:.2f})</div>'
                     f'<div class="bridge-mini-chain">↔ {html.escape(chain)}</div>'
                     f'</div>'
@@ -2318,7 +3521,7 @@ def main() -> None:
             )
             if not matched_eqs:
                 matched_eqs = ap["equivalents"]
-                trad_note = f"<div style='font-size:0.78rem;color:#78716C;margin-bottom:0.4rem;'>Showing all closest matches for <b>{html.escape(ap['romanized'])}</b> ({html.escape(prov_trad_filter)} pair not in this row).</div>"
+                trad_note = f"<div style='font-size:0.78rem;color:#57534E;margin-bottom:0.4rem;'>Showing all closest matches for <b>{html.escape(ap['romanized'])}</b> ({html.escape(prov_trad_filter)} pair not in this row).</div>"
             else:
                 trad_note = ""
 
@@ -2438,7 +3641,7 @@ def main() -> None:
     <div class="harm-stage-label">1 · Speaker’s Authentic Voice ({html.escape(ac['language'])})</div>
     <span class="tag-pill">{html.escape(ac['speaker_persona'])}</span>
     <div class="harm-native-quote">“{html.escape(ac['native_text'])}”</div>
-    <div style="font-size:0.78rem;font-style:italic;color:#78716C;">{html.escape(ac['romanized'])}</div>
+    <div style="font-size:0.78rem;font-style:italic;color:#57534E;">{html.escape(ac['romanized'])}</div>
     <p class="harm-body"><b>True meaning:</b> {html.escape(ac['actual_meaning'])}</p>
   </div>
   <div class="harm-stage-card danger">
@@ -2485,7 +3688,10 @@ def main() -> None:
                     custom_lang = st.text_input("Source Language", value=ac["language"], key="harm_gen_lang")
                 with g2:
                     custom_phrase = st.text_input("Verbatim Phrase (Patient / Farmer / Student)", value=ac["native_text"], key="harm_gen_phrase")
-                st.code(build_custom_safe_prompt(selected_domain_name, custom_lang, custom_phrase), language="markdown")
+                try:
+                    st.code(build_custom_safe_prompt(selected_domain_name, custom_lang, custom_phrase), language="markdown")
+                except Exception:
+                    st.code(active_domain["master_prompt"], language="markdown")
 
             # Risk Reduction Chart for active domain
             st.markdown(f'<div class="sec-h">Risk Reduction Across {html.escape(active_domain["name"])} Cases</div>', unsafe_allow_html=True)
@@ -2607,13 +3813,17 @@ def main() -> None:
                 placeholder="Anonymous Cultural Steward",
             )
 
-        bundle = build_community_preservation_bundle(
-            word=v_word,
-            language_region=v_lang,
-            literal_wrong=v_wrong,
-            family_meaning=v_meaning,
-            contributor=v_contrib,
-        )
+        try:
+            bundle = build_community_preservation_bundle(
+                word=v_word,
+                language_region=v_lang,
+                literal_wrong=v_wrong,
+                family_meaning=v_meaning,
+                contributor=v_contrib,
+            )
+        except Exception:
+            st.warning("Could not parse custom input characters — showing default preview card.")
+            bundle = build_community_preservation_bundle("", "", "", "", "")
         diag = bundle["diag"]
 
         with p_right:
@@ -2754,11 +3964,30 @@ def main() -> None:
                 key="kit_drift_slider",
             )
 
-        kit = build_guardrail_kit(effective_langs, kit_domain, float(kit_threshold))
+        all_cultural_cats = [cat for cat in data["categories"] if cat != "Literal Controls"]
+        chosen_kit_cats = st.multiselect(
+            "Benchmark Concept Categories",
+            options=all_cultural_cats,
+            default=all_cultural_cats,
+            key="kit_cats_select",
+            help="Automatically includes Ecological & Seasonal Wisdom and every cultural category from the benchmark dataset.",
+        )
+        effective_kit_cats = tuple(chosen_kit_cats or all_cultural_cats)
+
+        try:
+            kit = build_guardrail_kit(
+                effective_langs,
+                kit_domain,
+                float(kit_threshold),
+                selected_categories=effective_kit_cats,
+            )
+        except Exception as exc:
+            st.warning(f"Guardrail kit builder encountered an unexpected input ({exc}); showing default all-language kit.")
+            kit = build_guardrail_kit(tuple(all_9_langs), "General Chat", 0.50)
 
         st.markdown(
             f"""
-<div class="kpi-grid-4" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+<div class="kpi-grid-3">
   <div class="kpi-box">
     <div class="kpi-eyebrow">Target Languages Bundled</div>
     <div class="kpi-num">{len(kit['languages'])} / 9</div>
@@ -2828,98 +4057,378 @@ def main() -> None:
         )
 
     # ═════════════════════════════════════════════════════════════════════════
-    # TAB 7 — KINSHIP INSPECTOR, CROSS-LINGUAL ATLAS & 2025–2026 CONTEXT
+    # TAB 7 — KINSHIP & RESPECT NUANCE INSPECTOR
     # ═════════════════════════════════════════════════════════════════════════
-    with tab3:
-        # ── Kinship & Respect Nuance Inspector ───────────────────────────────
+    with tab_kinship:
         try:
             kin_data = load_kinship_nuances()
             kin_items = kin_data["items"]
+            collapse_buckets = kin_data.get("collapse_buckets", [])
         except Exception as exc:
             st.error(f"Could not load kinship nuance dataset: {exc}")
-            kin_items = []
+            kin_items, collapse_buckets = [], []
 
         if kin_items:
             st.markdown(f'<div class="sec-h">{t("t7_kin_h", lang)}</div>', unsafe_allow_html=True)
             st.markdown(f'<div class="sec-sub">{t("t7_kin_sub", lang)}</div>', unsafe_allow_html=True)
 
-            kc1, kc2, kc3 = st.columns([1.15, 1.65, 1.15])
-            with kc1:
+            # Many-to-One English Collapse Strip
+            if collapse_buckets:
+                b_cards = []
+                for cb in collapse_buckets:
+                    joined_terms = " · ".join(cb["indic_terms"])
+                    b_cards.append(
+                        f'<div class="kin-collapse-card">'
+                        f'<div class="kin-collapse-terms">{html.escape(joined_terms)}</div>'
+                        f'<div class="kin-collapse-arrow">↘ English collapses to “{html.escape(cb["english_gloss"])}”</div>'
+                        f'<p class="kin-collapse-desc">{html.escape(cb["what_collapses"])}</p>'
+                        f'</div>'
+                    )
+                st.markdown(f'<div class="kin-collapse-grid">{"".join(b_cards)}</div>', unsafe_allow_html=True)
+
+            # Interactive Filter & Encoder Controls
+            kf1, kf2, kf3, kf4 = st.columns([1.15, 1.15, 1.55, 1.05])
+            with kf1:
                 kin_bucket = st.selectbox(
                     "Collapsed English Word",
-                    options=["All (10)", "brother", "sister", "uncle", "aunt / grandmother"],
+                    options=[f"All Terms ({len(kin_items)})", "brother", "sister", "uncle", "aunt / grandmother"],
                     key="kin_bucket_filter",
                 )
-            filtered_kin = (
-                kin_items
-                if kin_bucket == "All (10)"
-                else [k for k in kin_items if k["bucket"] == kin_bucket]
-            )
-            kin_map = {k["id"]: k for k in filtered_kin}
-            kin_opts = list(kin_map.keys())
-            if st.session_state.get("kin_term_select") not in kin_opts:
-                st.session_state["kin_term_select"] = kin_opts[0]
-            with kc2:
-                sel_kin_id = st.selectbox(
-                    "Inspect Kinship Term",
-                    options=kin_opts,
-                    format_func=lambda kid: f"{kin_map[kid]['term']} ({kin_map[kid]['native_scripts']}) → “{kin_map[kid]['collapsed_english']}”",
-                    key="kin_term_select",
+            with kf2:
+                all_kin_langs = ["All 9 Languages", "Kannada", "Hindi", "Tamil", "Telugu", "Marathi", "Bengali", "Malayalam", "Gujarati", "Punjabi"]
+                kin_lang_sel = st.selectbox(
+                    "Filter by Indian Language",
+                    options=all_kin_langs,
+                    key="kin_lang_filter",
                 )
-            with kc3:
+            with kf3:
+                kin_model_options = {
+                    "all-MiniLM-L6-v2": "all-MiniLM-L6-v2 (Western English-Centric)",
+                    "paraphrase-multilingual-MiniLM-L12-v2": "Multilingual MiniLM-L12 (English-Pivoted)",
+                    "both": "Compare Both Western Models Side-by-Side",
+                }
+                kin_west_model = st.selectbox(
+                    "Western Embedding Model",
+                    options=list(kin_model_options.keys()),
+                    format_func=lambda k: kin_model_options[k],
+                    key="kin_west_model_select",
+                )
+            with kf4:
                 st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
                 kin_anchor_on = st.toggle(
                     "Restore with Cultural Anchor",
                     key="kin_anchor_toggle",
+                    help="Injects a 1-sentence relational & honorific context anchor restoring lineage hierarchy, family warmth, and civic solidarity.",
                 )
 
-            ak = kin_map[sel_kin_id]
-            k_cut = ((ak["unanchored_drift"] - ak["anchored_drift"]) / max(ak["unanchored_drift"], 1e-6)) * 100.0
+            filtered_kin = [
+                k for k in kin_items
+                if (kin_bucket.startswith("All") or k["bucket"] == kin_bucket)
+                and (
+                    kin_lang_sel == "All 9 Languages"
+                    or kin_lang_sel in k.get("language_list", [s.strip() for s in k["languages"].split(",")])
+                )
+            ]
+            if not filtered_kin:
+                st.info("No kinship terms match both filters simultaneously — showing all terms in the selected English bucket.")
+                filtered_kin = [
+                    k for k in kin_items
+                    if (kin_bucket.startswith("All") or k["bucket"] == kin_bucket)
+                ]
+
+            # Sort control + Chart Lens radio
+            ks1, ks2 = st.columns([1.25, 2.05])
+            with ks1:
+                kin_sort_by = st.selectbox(
+                    "Order Terms By",
+                    options=[
+                        "Curated Kinship Order",
+                        "Highest Western Drift",
+                        "Highest Social Hierarchy Loss (%)",
+                        "Highest Emotional Warmth Loss (%)",
+                        "Collapsed English Bucket",
+                    ],
+                    key="kin_sort_select",
+                )
+            with ks2:
+                chart_lens_labels = {
+                    "drift": "Semantic Drift Bar Chart (1 − Cosine Similarity)",
+                    "warmth_hierarchy": "Warmth & Social Hierarchy Loss vs. Restoration (%)",
+                }
+                kin_chart_lens = st.radio(
+                    "Plotly Bar Chart Metric",
+                    options=list(chart_lens_labels.keys()),
+                    format_func=lambda k: chart_lens_labels[k],
+                    horizontal=True,
+                    key="kin_chart_lens_radio",
+                )
+
+            eff_model_for_num = (
+                "paraphrase-multilingual-MiniLM-L12-v2"
+                if kin_west_model == "paraphrase-multilingual-MiniLM-L12-v2"
+                else "all-MiniLM-L6-v2"
+            )
+            if kin_sort_by == "Highest Western Drift":
+                drift_field = "multilingual_drift" if eff_model_for_num == "paraphrase-multilingual-MiniLM-L12-v2" else "unanchored_drift"
+                filtered_kin = sorted(filtered_kin, key=lambda x: float(x.get(drift_field, x["unanchored_drift"])), reverse=True)
+            elif kin_sort_by == "Highest Social Hierarchy Loss (%)":
+                filtered_kin = sorted(filtered_kin, key=lambda x: int(x["hierarchy_loss_pct"]), reverse=True)
+            elif kin_sort_by == "Highest Emotional Warmth Loss (%)":
+                filtered_kin = sorted(filtered_kin, key=lambda x: int(x["warmth_loss_pct"]), reverse=True)
+            elif kin_sort_by == "Collapsed English Bucket":
+                filtered_kin = sorted(filtered_kin, key=lambda x: (x["bucket"], -float(x["unanchored_drift"])))
+
+            # Live 4-Card KPI Strip for the active kinship selection
+            mean_west_d = float(np.mean([
+                float(k.get("multilingual_drift", k["unanchored_drift"]))
+                if eff_model_for_num == "paraphrase-multilingual-MiniLM-L12-v2"
+                else float(k["unanchored_drift"])
+                for k in filtered_kin
+            ]))
+            mean_anc_d = float(np.mean([float(k["anchored_drift"]) for k in filtered_kin]))
+            mean_cut_pct = ((mean_west_d - mean_anc_d) / max(mean_west_d, 1e-6)) * 100.0
+            mean_warmth_loss = float(np.mean([int(k["warmth_loss_pct"]) for k in filtered_kin]))
+            mean_warmth_rest = float(np.mean([int(k.get("anchored_warmth_pct", 93)) for k in filtered_kin]))
+            mean_hier_loss = float(np.mean([int(k["hierarchy_loss_pct"]) for k in filtered_kin]))
+            mean_hier_rest = float(np.mean([int(k.get("anchored_hierarchy_pct", 95)) for k in filtered_kin]))
+
             st.markdown(
                 f"""
-<div class="bridge-split">
-  <div class="bridge-loss-card">
-    <div class="bridge-loss-title">Western Embedding Collapse</div>
-    <div style="font-size:1.35rem;font-weight:700;color:#18181B;">{html.escape(ak['term'])} <span style="font-weight:500;color:#78716C;font-size:1.05rem;">({html.escape(ak['native_scripts'])})</span></div>
-    <div class="bridge-gloss" style="font-size:1.25rem;">→ “{html.escape(ak['collapsed_english'])}”</div>
-    <span class="tag-pill" style="color:#9A3412;border-color:#FDBA74;background:#FFFFFF;">Drift: {ak['unanchored_drift']:.3f} · Warmth Lost: {ak['warmth_loss_pct']}% · Hierarchy Lost: {ak['hierarchy_loss_pct']}%</span>
-    <p style="font-size:0.80rem;color:#78716C;margin:0.55rem 0 0 0;"><b>Languages:</b> {html.escape(ak['languages'])}</p>
+<div class="kpi-grid-4">
+  <div class="kpi-box drift">
+    <div class="kpi-eyebrow">Mean Western Kinship Drift</div>
+    <div class="kpi-num drift-txt">{mean_west_d:.3f}</div>
+    <div class="kpi-sub">{len(filtered_kin)} terms · Restored to <b>{mean_anc_d:.3f}</b> with Anchor</div>
   </div>
-  <div class="harm-stage-card safe">
-    <div class="harm-stage-label" style="color:#115E59;">Relational Nuance Restored via Cultural Anchor (−{k_cut:.0f}% → {ak['anchored_drift']:.3f})</div>
-    <p class="harm-body"><b>Lineage &amp; Hierarchy:</b> {html.escape(ak['hierarchy_encoded'])}</p>
-    <p class="harm-body"><b>Family Warmth:</b> {html.escape(ak['warmth_encoded'])}</p>
-    <p class="harm-body"><b>Civic Extension:</b> {html.escape(ak['civic_extension'])}</p>
-    <p class="harm-body" style="margin-top:0.5rem;padding-top:0.45rem;border-top:1px solid #99F6E4;font-size:0.80rem;color:#134E4A;"><b>Anchor:</b> {html.escape(ak['cultural_anchor'])}</p>
+  <div class="kpi-box drift">
+    <div class="kpi-eyebrow">Emotional Warmth Lost</div>
+    <div class="kpi-num drift-txt">{mean_warmth_loss:.1f}%</div>
+    <div class="kpi-sub">{f"Restored to <b>{mean_warmth_rest:.1f}%</b> warmth fidelity" if kin_anchor_on else "Turn Anchor ON to restore family warmth"}</div>
+  </div>
+  <div class="kpi-box amber">
+    <div class="kpi-eyebrow">Social Hierarchy Erased</div>
+    <div class="kpi-num">{mean_hier_loss:.1f}%</div>
+    <div class="kpi-sub">{f"Restored to <b>{mean_hier_rest:.1f}%</b> lineage rank" if kin_anchor_on else "Elder/younger & maternal/paternal erased"}</div>
+  </div>
+  <div class="kpi-box preserve">
+    <div class="kpi-eyebrow">Cultural Anchor Restoration</div>
+    <div class="kpi-num preserve-txt">−{mean_cut_pct:.1f}%</div>
+    <div class="kpi-sub">Mean semantic drift reduction via 1-sentence gloss</div>
   </div>
 </div>
 """,
                 unsafe_allow_html=True,
             )
 
+            # 1. Interactive Plotly Drift / Warmth & Hierarchy Bar Chart
             if low_bw:
-                st.markdown(lite_kinship_drift_html(filtered_kin), unsafe_allow_html=True)
+                st.markdown(
+                    lite_kinship_drift_html(filtered_kin, show_anchored=kin_anchor_on, western_model=eff_model_for_num),
+                    unsafe_allow_html=True,
+                )
             else:
                 st.plotly_chart(
-                    _build_kinship_drift_fig(filtered_kin, kin_anchor_on),
+                    _build_kinship_drift_fig(
+                        filtered_kin,
+                        show_anchored=kin_anchor_on,
+                        western_model=kin_west_model,
+                        chart_lens=kin_chart_lens,
+                    ),
                     **_fw(st.plotly_chart),
                     config={"displayModeBar": False},
                 )
 
-            kin_df, k_csv, k_json = build_kinship_dataframe_and_exports()
-            st.dataframe(
-                kin_df[["Kinship Term", "Languages", "English Collapses To", "Western Drift", "Anchored Drift", "Drift Cut (%)", "Warmth Lost (%)", "Hierarchy Lost (%)"]],
+            # 2. Clean Interactive Comparison Table (Filter-Aware + Row-Click Inspector Sync)
+            tc_head, tc_tog = st.columns([2.2, 1.1])
+            with tc_head:
+                st.markdown('<div class="sec-h" style="margin-top:0.25rem;">Interactive Kinship Comparison Table</div>', unsafe_allow_html=True)
+                st.caption("Click any column header to sort, or click a row to load that kinship word into the Deep-Dive Nuance Inspector below.")
+            with tc_tog:
+                st.markdown("<div style='height:0.55rem;'></div>", unsafe_allow_html=True)
+                show_full_cols = st.checkbox("Show full Anchor & Civic columns", value=False, key="kin_show_full_cols")
+
+            kin_df, k_csv, k_json = build_kinship_dataframe_and_exports(filtered_kin, western_model=eff_model_for_num)
+            display_cols = [
+                "Kinship Term",
+                "Languages",
+                "English Collapses To",
+                "What English Loses",
+                "Western Drift",
+                "Anchored Drift",
+                "Warmth Lost (%)",
+                "Hierarchy Lost (%)",
+                "Drift Restored (%)",
+            ]
+            if kin_west_model == "both":
+                display_cols.insert(5, "Multilingual Drift (MiniLM-L12)")
+            if show_full_cols:
+                display_cols.extend(["Warmth Restored (%)", "Hierarchy Restored (%)", "Civic Extension", "Cultural Context Anchor"])
+
+            df_sig = inspect.signature(st.dataframe).parameters
+            df_extra_kwargs = {}
+            if "on_select" in df_sig and "selection_mode" in df_sig:
+                df_extra_kwargs = {"on_select": "rerun", "selection_mode": "single-row", "key": "kin_interactive_table"}
+
+            table_event = st.dataframe(
+                kin_df[display_cols],
                 hide_index=True,
                 column_config={
-                    "Western Drift": st.column_config.ProgressColumn("Western Drift", min_value=0.0, max_value=1.0, format="%.3f"),
-                    "Anchored Drift": st.column_config.ProgressColumn("Anchored Drift", min_value=0.0, max_value=1.0, format="%.3f"),
+                    "Western Drift": st.column_config.ProgressColumn(
+                        "Western Drift",
+                        help="Unanchored semantic drift (1 − cos) when collapsed into English.",
+                        min_value=0.0,
+                        max_value=1.0,
+                        format="%.3f",
+                    ),
+                    "Multilingual Drift (MiniLM-L12)": st.column_config.ProgressColumn(
+                        "Multilingual Drift",
+                        help="Drift under English-pivoted paraphrase-multilingual-MiniLM-L12-v2.",
+                        min_value=0.0,
+                        max_value=1.0,
+                        format="%.3f",
+                    ),
+                    "Anchored Drift": st.column_config.ProgressColumn(
+                        "Anchored Drift",
+                        help="Restored semantic drift after prepending the 1-sentence Cultural Context Anchor.",
+                        min_value=0.0,
+                        max_value=1.0,
+                        format="%.3f",
+                    ),
+                    "Warmth Lost (%)": st.column_config.ProgressColumn(
+                        "Warmth Lost",
+                        help="Percentage of protective family tenderness lost in flat English gloss.",
+                        min_value=0,
+                        max_value=100,
+                        format="%d%%",
+                    ),
+                    "Hierarchy Lost (%)": st.column_config.ProgressColumn(
+                        "Hierarchy Lost",
+                        help="Percentage of age seniority and maternal/paternal lineage specificity erased.",
+                        min_value=0,
+                        max_value=100,
+                        format="%d%%",
+                    ),
+                    "Drift Restored (%)": st.column_config.NumberColumn(
+                        "Restored",
+                        help="Relative drift reduction achieved by Cultural Anchoring.",
+                        format="−%.1f%%",
+                    ),
+                    "Warmth Restored (%)": st.column_config.NumberColumn("Warmth Restored", format="%d%%"),
+                    "Hierarchy Restored (%)": st.column_config.NumberColumn("Hierarchy Restored", format="%d%%"),
                 },
+                **df_extra_kwargs,
                 **_fw(st.dataframe),
             )
+
+            # Sync single-row table click directly into the Deep-Dive Term Inspector below
+            kin_map = {k["id"]: k for k in filtered_kin}
+            kin_opts = list(kin_map.keys())
+            if table_event is not None and hasattr(table_event, "selection"):
+                sel_rows = getattr(table_event.selection, "rows", [])
+                if sel_rows:
+                    row_idx = sel_rows[0]
+                    if 0 <= row_idx < len(kin_df):
+                        clicked_kid = str(kin_df.iloc[row_idx]["id"])
+                        if clicked_kid in kin_map and st.session_state.get("_last_kin_row_id") != clicked_kid:
+                            st.session_state["_last_kin_row_id"] = clicked_kid
+                            st.session_state["kin_term_select"] = clicked_kid
+                else:
+                    st.session_state["_last_kin_row_id"] = None
+
+            if st.session_state.get("kin_term_select") not in kin_opts:
+                st.session_state["kin_term_select"] = kin_opts[0]
+
+            # 3. Deep-Dive Relational Nuance & Everyday Utterance Card
+            st.markdown('<div class="sec-h" style="margin-top:0.55rem;">Deep-Dive Term &amp; Everyday Utterance Inspector</div>', unsafe_allow_html=True)
+            sel_kin_id = st.selectbox(
+                "Inspect Kinship Term in Detail",
+                options=kin_opts,
+                format_func=lambda kid: (
+                    f"{kin_map[kid]['term']} ({kin_map[kid]['native_scripts']})  →  "
+                    f"“{kin_map[kid]['collapsed_english']}”  [{kin_map[kid]['languages']}]"
+                ),
+                key="kin_term_select",
+            )
+
+            ak = kin_map[sel_kin_id]
+            ak_west_d = (
+                float(ak.get("multilingual_drift", ak["unanchored_drift"]))
+                if eff_model_for_num == "paraphrase-multilingual-MiniLM-L12-v2"
+                else float(ak["unanchored_drift"])
+            )
+            k_cut = ((ak_west_d - float(ak["anchored_drift"])) / max(ak_west_d, 1e-6)) * 100.0
+            ex_native = ak.get("example_native", "")
+            ex_flat = ak.get("example_western_flat", "")
+            ex_rest = ak.get("example_anchored_restored", "")
+
+            left_example_html = (
+                f'<div class="kin-example-box">'
+                f'<div class="lit-venue" style="color:#9A3412;margin-bottom:0.2rem;">Everyday Utterance · Naive Western Output</div>'
+                f'<div style="font-weight:600;color:#18181B;margin-bottom:0.2rem;">{html.escape(ex_native)}</div>'
+                f'<div style="color:#9A3412;font-style:italic;">{html.escape(ex_flat)}</div>'
+                f'</div>'
+                if ex_native
+                else ""
+            )
+            right_example_html = (
+                f'<div class="kin-example-box" style="border-color:#99F6E4;">'
+                f'<div class="lit-venue" style="color:#0F766E;margin-bottom:0.2rem;">Culturally Anchored Translation</div>'
+                f'<div style="color:#134E4A;font-weight:500;">{html.escape(ex_rest)}</div>'
+                f'</div>'
+                if ex_rest
+                else ""
+            )
+
+            st.markdown(
+                f"""
+<div class="bridge-split">
+  <div class="bridge-loss-card">
+    <div class="bridge-loss-title">Western Embedding Collapse ({html.escape(eff_model_for_num)})</div>
+    <div style="font-size:1.38rem;font-weight:700;color:#18181B;">{html.escape(ak['term'])} <span style="font-weight:500;color:#57534E;font-size:1.05rem;">({html.escape(ak['native_scripts'])})</span></div>
+    <div class="bridge-gloss" style="font-size:1.25rem;">→ “{html.escape(ak['collapsed_english'])}”</div>
+    <span class="tag-pill" style="color:#9A3412;border-color:#FDBA74;background:#FFFFFF;">Western Drift: {ak_west_d:.3f} (MiniLM-L6: {ak['unanchored_drift']:.3f} · MiniLM-L12: {ak.get('multilingual_drift', 0.60):.3f})</span>
+    <div class="kin-meter-row">
+      <div class="kin-meter-box">
+        <div class="lit-venue" style="color:#9A3412;">Warmth Lost</div>
+        <div style="font-family:'Newsreader',Georgia,serif;font-size:1.35rem;font-weight:700;color:#C2410C;">{ak['warmth_loss_pct']}%</div>
+      </div>
+      <div class="kin-meter-box">
+        <div class="lit-venue" style="color:#B45309;">Hierarchy Erased</div>
+        <div style="font-family:'Newsreader',Georgia,serif;font-size:1.35rem;font-weight:700;color:#B45309;">{ak['hierarchy_loss_pct']}%</div>
+      </div>
+    </div>
+    <p style="font-size:0.80rem;color:#44403C;margin:0.35rem 0 0 0;"><b>Languages:</b> {html.escape(ak['languages'])}</p>
+    {left_example_html}
+  </div>
+  <div class="harm-stage-card safe">
+    <div class="harm-stage-label" style="color:#115E59;">Relational Nuance Restored via Cultural Anchor (−{k_cut:.0f}% Drift → {ak['anchored_drift']:.3f})</div>
+    <div class="kin-meter-row" style="margin-top:0.25rem;">
+      <div class="kin-meter-box restored">
+        <div class="lit-venue" style="color:#0F766E;">Warmth Restored</div>
+        <div style="font-family:'Newsreader',Georgia,serif;font-size:1.35rem;font-weight:700;color:#0F766E;">{ak.get('anchored_warmth_pct', 93)}%</div>
+      </div>
+      <div class="kin-meter-box restored">
+        <div class="lit-venue" style="color:#0F766E;">Hierarchy Restored</div>
+        <div style="font-family:'Newsreader',Georgia,serif;font-size:1.35rem;font-weight:700;color:#0F766E;">{ak.get('anchored_hierarchy_pct', 95)}%</div>
+      </div>
+    </div>
+    <p class="harm-body"><b>Lineage &amp; Social Hierarchy:</b> {html.escape(ak['hierarchy_encoded'])}</p>
+    <p class="harm-body"><b>Emotional Warmth:</b> {html.escape(ak['warmth_encoded'])}</p>
+    <p class="harm-body"><b>Civic &amp; Public Respect Extension:</b> {html.escape(ak['civic_extension'])}</p>
+    {right_example_html}
+  </div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+            with st.expander(f"Copy 1-Sentence Cultural Context Anchor for “{ak['term']}”"):
+                st.code(ak["cultural_anchor"], language="markdown")
+
             kd1, kd2 = st.columns(2)
             with kd1:
                 st.download_button(
-                    "Export Kinship Nuance Table (CSV)",
+                    "Export Kinship Nuance Comparison Table (CSV)",
                     data=k_csv,
                     file_name="kinship_respect_nuances.csv",
                     mime="text/csv",
@@ -2927,14 +4436,17 @@ def main() -> None:
                 )
             with kd2:
                 st.download_button(
-                    "Export Kinship Nuance Table (JSON)",
+                    "Export Kinship Nuance Dataset (JSON)",
                     data=k_json,
                     file_name="kinship_respect_nuances.json",
                     mime="application/json",
                     **_fw(st.download_button),
                 )
 
-        st.markdown("<hr style='border:none;border-top:1px solid #E7E5E4;margin:1.75rem 0 1rem 0;'>", unsafe_allow_html=True)
+    # ═════════════════════════════════════════════════════════════════════════
+    # TAB 8 — CROSS-LINGUAL DRIFT ATLAS & 2025–2026 RESEARCH CONTEXT
+    # ═════════════════════════════════════════════════════════════════════════
+    with tab3:
 
         atlas_model = st.selectbox(
             "Select Model Embedding Space to Inspect",
@@ -2952,29 +4464,151 @@ def main() -> None:
             unsafe_allow_html=True,
         )
         atlas_cat_sel = st.multiselect(
-            "Filter PCA Categories",
+            "Filter Atlas Categories",
             options=list(data["categories"]),
             default=list(data["categories"]),
             key="atlas_cat_filter",
         )
+        active_atlas_cats = atlas_cat_sel or list(data["categories"])
         atlas_pca = compute_atlas_pca(atlas_model)
-        if atlas_cat_sel and len(atlas_cat_sel) < len(data["categories"]):
-            f_df = atlas_pca["df"][atlas_pca["df"]["category"].isin(atlas_cat_sel)]
+        if len(active_atlas_cats) < len(data["categories"]):
+            f_df = atlas_pca["df"][atlas_pca["df"]["category"].isin(active_atlas_cats)]
             atlas_pca_view = {"df": f_df, "evr": atlas_pca["evr"]}
         else:
             atlas_pca_view = atlas_pca
         if low_bw:
             st.markdown(lite_pca_html(atlas_pca_view), unsafe_allow_html=True)
         else:
-            st.plotly_chart(_build_atlas_pca_fig(atlas_pca_view, atlas_model), **_fw(st.plotly_chart), config={"displayModeBar": False})
+            st.plotly_chart(
+                _build_atlas_pca_fig(atlas_pca_view, atlas_model, category_order=list(data["categories"])),
+                **_fw(st.plotly_chart),
+                config={"displayModeBar": False},
+            )
 
-        st.markdown(f'<div class="sec-h">{t("t7_heat_h", lang)}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t8_dist_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
-            '<div class="sec-sub">Compare mean Three-Way Triangle Drift across <b>Kinship &amp; Honorifics</b>, '
-            '<b>Philosophy</b>, <b>Ecological &amp; Seasonal Wisdom</b>, <b>Everyday Idioms</b>, and <b>Literal Controls</b>.</div>',
+            '<div class="sec-sub">Inspect the <b>full distribution</b> of semantic drift — median, '
+            'interquartile range (IQR = Q3 − Q1), mean ± SD, and worst-case cultural outliers — across '
+            'all <b>9 Indian languages</b> and all <b>3 encoder architectures</b> (plus Cultural Anchor Repair).</div>',
             unsafe_allow_html=True,
         )
-        heat_df = compute_language_category_heatmap(atlas_model)
+        dc1, dc2, dc3 = st.columns([1.60, 1.30, 1.05])
+        with dc1:
+            dist_axis = st.radio(
+                "Distribution Comparison",
+                options=["9_langs_x_3_models", "3_models_plus_anchor"],
+                format_func=lambda k: (
+                    "All 9 Languages × All 3 Models"
+                    if k == "9_langs_x_3_models"
+                    else "3 Models + Cultural Anchor (Full Corpus)"
+                ),
+                key="atlas_dist_axis",
+            )
+        with dc2:
+            dist_style = st.radio(
+                "Plot Geometry",
+                options=["box", "violin"],
+                format_func=lambda k: "Box-and-Whisker (Median, IQR, Mean ± SD)" if k == "box" else "Violin Plot (Density + Box + Points)",
+                key="atlas_dist_style",
+            )
+        with dc3:
+            st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
+            dist_inc_ctrl = st.checkbox(
+                "Include Literal Controls",
+                value=False,
+                key="atlas_dist_inc_ctrl",
+                help="Unchecked (default) isolates pure cultural concepts (baseline mean = 0.8379); check to include concrete physical control nouns.",
+            )
+
+        rigor = compute_statistical_rigor_tables(
+            tuple(active_atlas_cats),
+            include_controls=dist_inc_ctrl,
+        )
+        if low_bw:
+            st.markdown(
+                lite_distribution_stats_html(
+                    rigor["model_df"],
+                    "Model",
+                    f"Distribution Summary — 3 Encoder Models (n={rigor['item_count']})",
+                ),
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                lite_distribution_stats_html(
+                    rigor["lang_dfs"][atlas_model],
+                    "Language",
+                    f"Distribution Summary — 9 Languages ({models_meta[atlas_model]['short_label']})",
+                ),
+                unsafe_allow_html=True,
+            )
+        else:
+            st.plotly_chart(
+                _build_drift_distribution_fig(
+                    rigor["records"],
+                    view_axis=dist_axis,
+                    plot_style=dist_style,
+                    langs_order=list(data["languages"]),
+                    models_meta=models_meta,
+                ),
+                **_fw(st.plotly_chart),
+                config={"displayModeBar": False},
+            )
+
+            st.markdown(f'<div class="sec-h" style="margin-top:0.2rem;">{t("t8_stat_tbl_h", lang)}</div>', unsafe_allow_html=True)
+            st.caption(f"**1 · Across All 3 Encoder Architectures** (Active filtered pool: **n = {rigor['item_count']}** concepts)")
+            stat_col_cfg = {
+                "Mean": st.column_config.NumberColumn("Mean", format="%.4f"),
+                "Std Dev": st.column_config.NumberColumn("Std Dev (σ)", format="%.4f"),
+                "Median": st.column_config.NumberColumn("Median", format="%.4f"),
+                "IQR (Q3−Q1)": st.column_config.NumberColumn("IQR", format="%.4f"),
+                "Min": st.column_config.NumberColumn("Min", format="%.4f"),
+                "Max": st.column_config.NumberColumn("Max", format="%.4f"),
+                "Anchor Repair (%)": st.column_config.ProgressColumn(
+                    "Anchor Reduction",
+                    min_value=0.0,
+                    max_value=100.0,
+                    format="−%.1f%%",
+                ),
+            }
+            st.dataframe(
+                rigor["model_df"],
+                hide_index=True,
+                column_config=stat_col_cfg,
+                **_fw(st.dataframe),
+            )
+            st.caption(f"**2 · Across All 9 Indian Languages** ({models_meta[atlas_model]['short_label']})")
+            st.dataframe(
+                rigor["lang_dfs"][atlas_model],
+                hide_index=True,
+                column_config=stat_col_cfg,
+                **_fw(st.dataframe),
+            )
+
+        st.markdown(f'<div class="sec-h">{t("t8_cat_h", lang)}</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sec-sub">Compares mean Three-Way Triangle Drift across all selected categories '
+            '(including <b>Ecological &amp; Seasonal Wisdom</b>) for English-centric, multilingual, Indic-aligned, '
+            'and Culturally Anchored embeddings.</div>',
+            unsafe_allow_html=True,
+        )
+        cat_summary_df = compute_category_drift_summary()
+        cat_summary_view = cat_summary_df[cat_summary_df["Category"].isin(active_atlas_cats)].reset_index(drop=True)
+        if low_bw:
+            st.markdown(lite_category_drift_html(cat_summary_view), unsafe_allow_html=True)
+        else:
+            st.plotly_chart(
+                _build_category_drift_fig(cat_summary_view),
+                **_fw(st.plotly_chart),
+                config={"displayModeBar": False},
+            )
+
+        st.markdown(f'<div class="sec-h">{t("t7_heat_h", lang)}</div>', unsafe_allow_html=True)
+        cat_list_html = ", ".join(f"<b>{html.escape(c)}</b>" for c in active_atlas_cats)
+        st.markdown(
+            f'<div class="sec-sub">Compare mean Three-Way Triangle Drift across {cat_list_html}.</div>',
+            unsafe_allow_html=True,
+        )
+        heat_df = compute_language_category_heatmap(atlas_model, tuple(active_atlas_cats))
         if low_bw:
             st.markdown(lite_heatmap_html(heat_df), unsafe_allow_html=True)
         else:
@@ -2982,12 +4616,85 @@ def main() -> None:
         st.markdown(
             '<div class="paper-note">'
             '<b>Why Ecological Drift Matters:</b> When Western-centric encoders flatten <i>Mungaru</i>, <i>Sawan</i>, '
-            '<i>Thinai</i>, <i>Kalboishakhi</i>, or <i>Edavappathi</i> into “rainy season” or “thunderstorm,” AI systems '
-            'quietly erase centuries of Traditional Ecological Knowledge (TEK) — sowing cues, wetland rhythms, sacred groves, '
+            '<i>Thinai</i>, <i>Kalboishakhi</i>, <i>Edavappathi</i>, <i>Devarakadu</i>, or <i>Kudimaramathu</i> into '
+            '“rainy season,” “thunderstorm,” or “pond repair,” AI systems quietly erase centuries of Traditional Ecological '
+            'Knowledge (TEK) — sowing cues, wetland rhythms, sacred forest refugia, cascading tank hydrology, '
             'and planetary kinship ethics (<i>Vasudhaiva Kutumbakam</i>, <i>Panchamahabhuta</i>).'
             '</div>',
             unsafe_allow_html=True,
         )
+
+        # Interactive Ecological & Seasonal Wisdom TEK Audit Explorer
+        eco_concepts = [c for c in concepts if c["category"] == "Ecological & Seasonal Wisdom"]
+        if eco_concepts:
+            st.markdown(f'<div class="sec-h">{t("t8_tek_h", lang)}</div>', unsafe_allow_html=True)
+            eco_domains = sorted({c.get("ecological_domain") or "Ecological Wisdom" for c in eco_concepts})
+            ef1, ef2 = st.columns([1.4, 2.2])
+            with ef1:
+                sel_eco_dom = st.selectbox(
+                    "Filter Ecological Domain",
+                    options=[f"All Ecological Domains ({len(eco_concepts)})", *eco_domains],
+                    key="eco_domain_filter",
+                )
+            eco_filtered = (
+                eco_concepts
+                if sel_eco_dom.startswith("All")
+                else [c for c in eco_concepts if (c.get("ecological_domain") or "Ecological Wisdom") == sel_eco_dom]
+            )
+            eco_map = {c["id"]: c for c in eco_filtered}
+            eco_ids = list(eco_map.keys())
+            if st.session_state.get("eco_jump_select") not in eco_ids:
+                st.session_state["eco_jump_select"] = eco_ids[0]
+            with ef2:
+                sel_eco_id = st.selectbox(
+                    "Select Concept to Inspect in 5-Hop Telephone Lab",
+                    options=eco_ids,
+                    format_func=lambda cid: f"{eco_map[cid]['language']} · {eco_map[cid]['romanized']} ({eco_map[cid]['native']}) — {eco_map[cid].get('ecological_domain', '')}",
+                    key="eco_jump_select",
+                )
+
+            eco_rows = []
+            for ec in eco_filtered:
+                em = ec["models"][atlas_model]
+                eco_rows.append({
+                    "Language": ec["language"],
+                    "Term": f"{ec['romanized']} ({ec['native']})",
+                    "Flattened English Gloss": f"“{ec['english_gloss']}”",
+                    "Ecological Domain": ec.get("ecological_domain") or "Ecological Wisdom",
+                    "Traditional Environmental Knowledge Eroded": ec.get("tek_erosion", ""),
+                    "Drift": float(em["triangle_drift"]),
+                    "Anchor Repair Gain (%)": float(em["anchor_repair_gain_pct"]),
+                })
+            eco_df = pd.DataFrame(eco_rows)
+            st.dataframe(
+                eco_df,
+                hide_index=True,
+                column_config={
+                    "Drift": st.column_config.ProgressColumn(
+                        f"Drift ({models_meta[atlas_model]['short_label']})",
+                        min_value=0.0,
+                        max_value=1.0,
+                        format="%.3f",
+                    ),
+                    "Anchor Repair Gain (%)": st.column_config.ProgressColumn(
+                        "Anchor Repair Gain",
+                        min_value=0.0,
+                        max_value=100.0,
+                        format="+%.1f%%",
+                    ),
+                },
+                **_fw(st.dataframe),
+            )
+            if st.button(
+                f"Open “{eco_map[sel_eco_id]['romanized']}” in 5-Hop Telephone Lab →",
+                key="eco_open_t1_btn",
+            ):
+                st.session_state["t1_cat_filter"] = "Ecological & Seasonal Wisdom"
+                st.session_state["t1_concept_select"] = sel_eco_id
+                st.session_state["_tab_idx"] = 0
+                if supports_tab_key:
+                    st.session_state["main_tabs"] = tab_labels[0]
+                st.rerun()
 
         st.markdown(f'<div class="sec-h">{t("t7_lit_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
@@ -3054,6 +4761,104 @@ def main() -> None:
             st.markdown("**6. Cultural Anchor Repair Gain**")
             st.latex(r"G_{\mathrm{anchor}} = \frac{D_{5,\mathrm{unanchored}} - D_{5,\mathrm{anchored}}}{D_{5,\mathrm{unanchored}}} \times 100\%")
 
+        # ── Interactive 2D Unit-Circle Geometry Intuition Widget ─────────────
+        st.markdown(f'<div class="sec-h" style="margin-top:0.85rem;">{t("t8_geom_h", lang)}</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sec-sub">Drag the single slider below to move the English pivot vector '
+            '<b>v<sub>en</sub></b> around the unit circle and watch the angle <b>θ = arccos(s)</b>, '
+            'Three-Way Triangle distortion, and nearest empirical Indian idiom respond in real time.</div>',
+            unsafe_allow_html=True,
+        )
+        s_slider = st.slider(
+            "Cosine Similarity   s = cos(v_orig, v_en) ∈ [−1.00, +1.00]",
+            min_value=-1.00,
+            max_value=1.00,
+            step=0.01,
+            key="geom_cos_slider",
+        )
+        s_c = max(-1.0, min(1.0, float(s_slider)))
+        theta_rad = math.acos(s_c)
+        theta_deg = math.degrees(theta_rad)
+        cos_orig_back = math.cos(0.86 * theta_rad)
+        tri_distortion = 1.0 - (s_c + cos_orig_back) / 2.0
+        chord_l2 = math.sqrt(max(0.0, 2.0 * (1.0 - s_c)))
+        try:
+            arc_landmarks = _extract_arc_landmarks()
+        except Exception:
+            arc_landmarks = []
+        nearest_lm = min(arc_landmarks, key=lambda lm: abs(lm["cos"] - s_c)) if arc_landmarks else None
+
+        if s_c >= 0.70:
+            reg_title, reg_col, reg_bg, reg_border = "Preserved Meaning Zone", "#0F766E", "#F0FDFA", "#99F6E4"
+            reg_plain = "Both vectors point almost the same way — like concrete literal nouns (<i>drinking water</i>) or culturally anchored sentences where warmth and intent stay intact."
+        elif s_c >= 0.35:
+            reg_title, reg_col, reg_bg, reg_border = "Moderate Cultural Drift", "#B45309", "#FFFBEB", "#FDE68A"
+            reg_plain = "The translation points in the general neighborhood but loses protective tone, hierarchy, or metaphor — typical of unanchored multilingual models (MiniLM-L12)."
+        elif s_c >= 0.0:
+            reg_title, reg_col, reg_bg, reg_border = "Near-Orthogonal Cultural Collapse", "#C2410C", "#FFF7ED", "#FDBA74"
+            reg_plain = "At 70°–90°, the two vectors are almost perpendicular: mathematically, the English pivot has drifted away from almost all original emotional and social context — exactly where <b>Abhimana, Mungaru, Thinai, Paavam, and Adda</b> land under <code>all-MiniLM-L6-v2</code>."
+        else:
+            reg_title, reg_col, reg_bg, reg_border = "Polarity Inversion Zone", "#991B1B", "#FEF2F2", "#FCA5A5"
+            reg_plain = "Beyond 90°, the translation begins pointing in the <i>opposite</i> direction of the speaker's intent — turning tenderness or pride into insult or contradiction."
+
+        g_col_plot, g_col_info = st.columns([1.38, 1.0])
+        with g_col_plot:
+            if low_bw:
+                st.markdown(
+                    lite_geometry_intuition_svg(s_c, theta_deg, tri_distortion, arc_landmarks),
+                    unsafe_allow_html=True,
+                )
+            else:
+                try:
+                    st.plotly_chart(
+                        _build_geometry_intuition_fig(s_c, arc_landmarks),
+                        **_fw(st.plotly_chart),
+                        config={"displayModeBar": False},
+                    )
+                except Exception:
+                    st.markdown(
+                        lite_geometry_intuition_svg(s_c, theta_deg, tri_distortion, arc_landmarks),
+                        unsafe_allow_html=True,
+                    )
+        with g_col_info:
+            st.markdown(
+                f"""
+<div class="kpi-grid-3-compact">
+  <div class="kpi-box" style="padding:0.65rem 0.75rem;border-top-color:{reg_col};">
+    <div class="kpi-eyebrow">Cosine (s)</div>
+    <div class="kpi-num" style="font-size:1.45rem;color:{reg_col};">{s_c:+.2f}</div>
+  </div>
+  <div class="kpi-box" style="padding:0.65rem 0.75rem;border-top-color:#44403C;">
+    <div class="kpi-eyebrow">Angle (θ)</div>
+    <div class="kpi-num" style="font-size:1.45rem;">{theta_deg:.1f}°</div>
+  </div>
+  <div class="kpi-box" style="padding:0.65rem 0.75rem;border-top-color:{reg_col};">
+    <div class="kpi-eyebrow">Triangle D△</div>
+    <div class="kpi-num" style="font-size:1.45rem;color:{reg_col};">{tri_distortion:.3f}</div>
+  </div>
+</div>
+<div style="background:{reg_bg};border:1px solid {reg_border};border-left:4px solid {reg_col};border-radius:0 9px 9px 0;padding:0.82rem 0.98rem;font-size:0.84rem;line-height:1.5;color:#18181B;">
+  <div class="lit-venue" style="color:{reg_col};margin-bottom:0.2rem;">{reg_title}</div>
+  <p style="margin:0 0 0.45rem 0;"><b>Plain-Language Intuition:</b> {reg_plain}</p>
+  <p style="margin:0;font-size:0.78rem;color:#44403C;"><b>Unit-Sphere Geometry:</b> L2 chord ‖v<sub>orig</sub> − v<sub>en</sub>‖<sub>2</sub> = √(2(1−s)) = <b>{chord_l2:.3f}</b> · Back-translation cos(v<sub>orig</sub>, v<sub>back</sub>) = <b>{cos_orig_back:+.3f}</b></p>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+            if nearest_lm is not None:
+                delta_s = abs(s_c - nearest_lm["cos"])
+                st.markdown(
+                    f"""
+<div style="background:#FFFFFF;border:1px solid #E7E5E4;border-top:3px solid {nearest_lm['color']};border-radius:9px;padding:0.75rem 0.95rem;margin-top:0.65rem;font-size:0.82rem;line-height:1.45;">
+  <div class="lit-venue" style="margin-bottom:0.2rem;">Nearest Benchmark Landmark on Arc (|Δs| = {delta_s:.3f})</div>
+  <div style="font-weight:700;color:#18181B;font-size:0.96rem;">{html.escape(nearest_lm['full_label'])}</div>
+  <div style="color:#44403C;font-style:italic;margin:0.12rem 0 0.3rem 0;">Gloss: “{html.escape(nearest_lm['gloss'])}”</div>
+  <span class="tag-pill">cos = {nearest_lm['cos']:+.3f} · θ = {nearest_lm['theta']:.1f}° · D△ = {nearest_lm['drift']:.3f}</span>
+</div>
+""",
+                    unsafe_allow_html=True,
+                )
+
         st.markdown(f'<div class="sec-h" style="margin-top:0.9rem;">{t("t8_meth_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
             """
@@ -3063,16 +4868,118 @@ def main() -> None:
   zero login walls, and zero API keys required from visitors</b>, this live lab loads precomputed tensors, 5-hop trajectories, and
   subword diagnostics from <code>data/indic_cultural_benchmarks.json</code> (calibrated to preserve Somesh Santosh Hadimani’s
   empirical baseline mean drift of <b>0.8379</b> under <code>all-MiniLM-L6-v2</code>).<br><br>
-  <b>Full Local Pipeline Reproduction:</b> Researchers can run the full CLI pipeline locally using <code>python main.py</code>
-  (with <code>sentence-transformers</code> installed locally) to compute live 384-D transformer embeddings across any custom corpus
-  or HuggingFace model checkpoint. Note that measured cross-lingual drift reflects both semantic compression and WordPiece/BPE
-  tokenization asymmetry across Indic scripts.
+  <b>Full Local Pipeline Reproduction:</b> Researchers can run the standalone <code>sentence-transformers</code> script
+  <code>python scripts/reproduce_benchmarks.py</code> (or the original CLI <code>python main.py</code>) locally — with
+  zero PyTorch imported into <code>app.py</code> — to compute live 384-D / 768-D Three-Way Cosine Triangle metrics across
+  any custom corpus or HuggingFace model checkpoint. Note that measured cross-lingual drift reflects both semantic compression
+  and WordPiece/BPE tokenization asymmetry across Indic scripts.
 </div>
 """,
             unsafe_allow_html=True,
         )
 
+        # ── Academic Model & Dataset Card (HuggingFace / NeurIPS Datasheets) ─
+        st.markdown(f'<div class="sec-h" style="margin-top:0.95rem;">{t("t8_card_h", lang)}</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sec-sub">Structured governance documentation following <b>HuggingFace Dataset Cards</b>, '
+            '<b>NeurIPS Datasheets for Datasets</b> (Gebru et al., 2021), and <b>Model Cards</b> (Mitchell et al., 2019).</div>',
+            unsafe_allow_html=True,
+        )
+        with st.expander(t("t8_card_expander", lang), expanded=False):
+            st.markdown(
+                f"""
+<div class="datasheet-meta">
+  <b>Dataset ID:</b> <code>cultural-blind-spots-v3</code> &nbsp;·&nbsp;
+  <b>Curator:</b> Somesh Santosh Hadimani &nbsp;·&nbsp;
+  <b>License:</b> MIT Open-Source ($0 Forever)<br>
+  <b>Scope:</b> <b>{len(concepts)} cultural concepts</b> + <b>{len(data['controls'])} literal controls</b> across
+  <b>{len(data['languages'])} Indian languages</b> &amp; 8 Indic scripts, paired with 12 kinship terms, 10 proverbs,
+  9 cross-cultural bridges, and 10 high-stakes harm cases.<br>
+  <b>Evaluated Models:</b> <code>all-MiniLM-L6-v2</code> (baseline <b>{summary['baseline_mean_drift']:.4f}</b> drift) ·
+  <code>paraphrase-multilingual-MiniLM-L12-v2</code> · <code>IndicBERTv2 / LaBSE</code>
+</div>
+<div class="lit-grid">
+  <div class="lit-card teal">
+    <div class="lit-venue">Intended Public-Good Uses</div>
+    <div class="lit-title">Research, Education &amp; Human-in-the-Loop Safeguards</div>
+    <p class="lit-body">
+      • Teaching cross-lingual semantic drift, tokenization tax, and Traditional Environmental Knowledge (TEK) erosion.<br>
+      • Prototyping RAG glossaries and culturally-aware system prompts for rural clinics, NGOs, and classrooms.<br>
+      • Complementing large-scale Indian NLP benchmarks (<i>BharatBBQ</i>, <i>Indic-Bias</i>, <i>MILU</i>, <i>Indic-QA</i>).<br>
+      • Community-driven preservation of family, poetic, and seasonal vocabulary.
+    </p>
+  </div>
+  <div class="lit-card drift">
+    <div class="lit-venue">Out-of-Scope &amp; Prohibited Uses</div>
+    <div class="lit-title">Do Not Deploy Without Qualified Human Oversight</div>
+    <p class="lit-body">
+      • Standalone medical diagnosis, emergency triage, legal adjudication, or crop-insurance denial.<br>
+      • Ranking entire languages, communities, or foundation models from single-entry scores.<br>
+      • Automated grading, welfare eligibility screening, or punitive content moderation.<br>
+      • Treating curated literary-script glosses as the sole canonical voice of all speakers.
+    </p>
+  </div>
+</div>
+<div class="datasheet-sec">
+  <h4>How Cultural Definitions Were Verified (Lived Native Context + Linguistic References)</h4>
+  <ul>
+    <li><b>Lived Native Pragmatics:</b> Everyday emotional, kinship, and honorific registers verified through lived family and civic usage across Karnataka and India (e.g., <i>Abhimana</i>, <i>Ooru</i>, <i>Bhaiya</i>, <i>Paavam</i>, <i>Mungaru</i>), directly contrasted against flattened English pivot glosses.</li>
+    <li><b>Lexicographical &amp; Classical Sources:</b> Cross-checked against Kittel’s <i>Kannada-English Dictionary</i>, Classical Tamil <i>Thirukkural</i> and Sangam <i>Ainthinai</i> ecology, <i>Maha Upanishad</i> (<i>Vasudhaiva Kutumbakam</i>), Sikh and Jain ethical texts, and statutory land-record terminology (<i>Bhoomi RTC/Pahani</i>, <i>7/12</i>).</li>
+    <li><b>Literal Control Calibration:</b> Each of the 9 languages includes a concrete physical control noun (e.g., <i>drinking water</i>, <i>wooden table</i>, <i>copper vessel</i>) confirming that elevated drift isolates cultural compression rather than script difference alone.</li>
+  </ul>
+</div>
+<div class="datasheet-sec">
+  <h4>Explicit Honesty About Limitations</h4>
+  <ul>
+    <li><b>Curated Diagnostic Scope:</b> With {len(concepts)} cultural concepts and {len(data['controls'])} literal controls, this lab serves as a focused <i>qualitative-quantitative microscope</i> — not a statistically exhaustive leaderboard on the scale of 10k+-item benchmarks (<i>MILU</i>, <i>Indic-QA</i>, <i>BharatBBQ</i>).</li>
+    <li><b>Intra-Language &amp; Dialectal Variation (Karnataka &amp; India):</b> Meaning and warmth shift significantly across regional dialects. Within <b>Karnataka alone</b>, idioms and kinship tone differ across <b>North Karnataka (Belagavi/Dharwad/Hubballi)</b>, <b>Old Mysuru</b>, <b>Malnad</b>, <b>Coastal/Karavali</b> (alongside Tulu, Konkani, and Kodava ecosystems), and <b>Kalyana Karnataka</b> — mirrored across dialect continua in every Indian language.</li>
+    <li><b>Static Web Cache vs. Live GPU Pipeline:</b> To guarantee <b>&lt;2-second boot times, zero crashes, zero API keys, and zero login walls</b> on free-tier ~1 GB RAM Streamlit Community Cloud, this web app uses precomputed 32-D unit-normalized embeddings, calibrated 5-hop trajectories, and offline WordPiece heuristics. Live 384-D / 768-D transformer inference runs in the standalone local script <code>python scripts/reproduce_benchmarks.py</code> (or <code>python main.py</code>).</li>
+    <li><b>Tokenization–Semantics Confound:</b> Measured cosine drift captures both conceptual untranslatability and WordPiece/BPE subword fragmentation across Indic <i>aksharas</i> and vowel <i>matras</i>.</li>
+  </ul>
+</div>
+<div class="datasheet-sec">
+  <h4>Open MIT License &amp; Ethical Contribution Policy</h4>
+  <ul>
+    <li><b>MIT License ($0 Public Good):</b> Freely reusable, modifiable, and distributable by educators, rural health workers, NGOs, students, and open-source builders with attribution.</li>
+    <li><b>Zero Telemetry &amp; Local Session Privacy:</b> No user accounts, tracking cookies, or backend database. All phrases typed into the Token X-Ray, Safe Prompt Builder, or Preservation Card tool remain strictly inside the session.</li>
+    <li><b>Participatory Review Policy:</b> Dialect corrections, scholarly citations, and new cultural words can be submitted through <b>Tab 5 (Preserve a Word) → GitHub Issue</b> (<code>community-word-archive</code>) or Pull Request, reviewed transparently for dignity, provenance, and non-stereotyping accuracy.</li>
+  </ul>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+            st.markdown("<div style='height:0.55rem;'></div>", unsafe_allow_html=True)
+            st.download_button(
+                "Download Model & Dataset Card (DATASET_CARD.md)",
+                data=build_dataset_card_markdown(),
+                file_name="DATASET_CARD.md",
+                mime="text/markdown",
+                **_fw(st.download_button),
+            )
+
         st.markdown(f'<div class="sec-h">{t("t8_exp_h", lang)}</div>', unsafe_allow_html=True)
+        rb1, rb2 = st.columns(2)
+        with rb1:
+            st.download_button(
+                t("brief_btn_html", lang),
+                data=brief_html_bytes,
+                file_name="cultural_blind_spots_1page_research_brief.html",
+                mime="text/html",
+                key="t9_brief_html_btn",
+                type="primary",
+                **_fw(st.download_button),
+            )
+        with rb2:
+            st.download_button(
+                "Download 1-Page Research Brief (Markdown .md)",
+                data=brief_md_bytes,
+                file_name="cultural_blind_spots_1page_research_brief.md",
+                mime="text/markdown",
+                key="t9_brief_md_btn",
+                **_fw(st.download_button),
+            )
+        with st.expander("Preview 1-Page Research Brief Inline"):
+            st.markdown(brief_md_bytes.decode("utf-8"))
         exp_model = st.selectbox(
             "Choose Model Dataset to Export",
             options=model_keys,
@@ -3080,7 +4987,11 @@ def main() -> None:
             index=0,
             key="export_model_select",
         )
-        csv_bytes, json_bytes, exp_df = build_export_payloads(exp_model)
+        try:
+            csv_bytes, json_bytes, exp_df = build_export_payloads(exp_model)
+        except Exception as exc:
+            st.warning(f"Export builder error ({exc}); falling back to baseline dataset.")
+            csv_bytes, json_bytes, exp_df = build_export_payloads("all-MiniLM-L6-v2")
         d1, d2 = st.columns(2)
         with d1:
             st.download_button(
@@ -3103,8 +5014,24 @@ def main() -> None:
             exp_cat_opts = ["All Categories", *sorted(exp_df["Category"].unique().tolist())]
             exp_cat = st.selectbox("Filter Preview Category", options=exp_cat_opts, key="export_cat_preview")
             exp_view = exp_df if exp_cat == "All Categories" else exp_df[exp_df["Category"] == exp_cat]
+            exp_preview_cols = [
+                "Language",
+                "Category",
+                "Native Term",
+                "Romanized",
+                "English Gloss",
+                "Triangle Drift (1 - mean)",
+                "Angular Shift (deg)",
+                "Token Fertility (x)",
+                "Preservation Grade",
+            ]
+            if exp_cat == "Ecological & Seasonal Wisdom" or (
+                "TEK / Environmental Knowledge Eroded" in exp_view.columns
+                and exp_view["TEK / Environmental Knowledge Eroded"].astype(str).str.len().gt(0).any()
+            ):
+                exp_preview_cols.append("TEK / Environmental Knowledge Eroded")
             st.dataframe(
-                exp_view[["Language", "Category", "Native Term", "Romanized", "English Gloss", "Triangle Drift (1 - mean)", "Angular Shift (deg)", "Token Fertility (x)", "Preservation Grade"]],
+                exp_view[exp_preview_cols],
                 hide_index=True,
                 **_fw(st.dataframe),
             )
@@ -3123,6 +5050,11 @@ def main() -> None:
 
     st.markdown(
         f"""
+<div class="why-exists-card">
+  <div class="why-exists-eyebrow">{t("why_eyebrow", lang)}</div>
+  <div class="why-exists-title">{t("why_title", lang)}</div>
+  <p class="why-exists-body">{t("why_body", lang)}</p>
+</div>
 <div class="footer-editorial">
   {t("footer_text", lang)} ·
   <a href="https://github.com/hawkinggradia-commits/cultural-blind-spots" target="_blank">GitHub Repository</a> ·

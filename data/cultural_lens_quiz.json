@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "title": "Test Your Cultural Lens — 30-Second Mini-Challenge",
+  "author": "Somesh Santosh Hadimani",
+  "questions": [
+    {
+      "id": "lens_kn_abhimana",
+      "benchmark_id": "kn_abhimana",
+      "language": "Kannada",
+      "situation": "Visiting her village after many years, a grandmother in Belagavi points at the old banyan tree near the temple and says softly:",
+      "native": "ನಮ್ಮ ಊರಿನ ಬಗ್ಗೆ ನನಗೆ ತುಂಬಾ ಅಭಿಮಾನ.",
+      "romanized": "Namma oorina bagge nanage tumbā abhimāna.",
+      "ai_literal": "I am very arrogant about our village.",
+      "options": [
+        "She is boasting that her village is better than everyone else's",
+        "She feels quiet, protective love and belonging toward her village",
+        "She is criticizing the village for being too proud",
+        "She is upset that the village has changed"
+      ],
+      "correct": 1,
+      "explanation": "Kannada 'abhimana' here is humble, protective affection — the warmth of belonging to a place that raised you. English-centric models pull it toward 'pride', then 'arrogance', inverting a tender sentence into an insult.",
+      "fallback_literal_drift": 0.86,
+      "fallback_anchored_drift": 0.21
+    },
+    {
+      "id": "lens_ta_paavam",
+      "benchmark_id": "ta_paavam",
+      "language": "Tamil",
+      "situation": "On a scorching Chennai afternoon, a college student watches an elderly auto driver push his broken-down vehicle uphill, and whispers:",
+      "native": "அய்யோ, பாவம்!",
+      "romanized": "Ayyō, pāvam!",
+      "ai_literal": "Oh, sin!",
+      "options": [
+        "She thinks the driver has committed a sin",
+        "She is cursing the driver for blocking traffic",
+        "She feels tender sympathy — 'oh, poor soul!'",
+        "She is warning others that the auto brings bad luck"
+      ],
+      "correct": 2,
+      "explanation": "In everyday Tamil, 'paavam' is a reflex of gentle compassion for someone struggling. Dictionary-style translation maps it to theological 'sin', flipping empathy into moral judgment.",
+      "fallback_literal_drift": 0.89,
+      "fallback_anchored_drift": 0.20
+    },
+    {
+      "id": "lens_hi_bhaiya",
+      "benchmark_id": "hi_bhaiya",
+      "language": "Hindi",
+      "situation": "At a crowded Varanasi railway station, a student turns to a porter she has never met before and says politely:",
+      "native": "भैया, ज़रा ये बैग उठा दीजिए।",
+      "romanized": "Bhaiyā, zarā ye baig uṭhā dījiye.",
+      "ai_literal": "Brother, please lift this bag.",
+      "options": [
+        "She is using a warm, respectful civic address for a stranger",
+        "She is asking her biological brother for help",
+        "She is speaking rudely and giving an order",
+        "She believes the porter is a distant relative"
+      ],
+      "correct": 0,
+      "explanation": "'Bhaiya' extends sibling-like warmth and respect to strangers — porters, drivers, shopkeepers. Collapsing it to 'brother' erases the everyday civic courtesy that knits North Indian public life together.",
+      "fallback_literal_drift": 0.79,
+      "fallback_anchored_drift": 0.19
+    }
+  ]
+}

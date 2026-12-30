@@ -569,6 +569,64 @@ INDIAN_CULTURAL_WORDS = [
         "script": "محفل",
     },
 
+    # ─── ECOLOGICAL & SEASONAL WISDOM ───────────────────────────────────────
+    {
+        "word": "Mungaru (ಮುಂಗಾರು)",
+        "romanized": "Mungaru",
+        "language": "Kannada",
+        "english_translation": "early rainy season",
+        "back_translation": "start of the rain period",
+        "cultural_context": (
+            "Mungaru is the life-giving Southwest monsoon awakening Karnataka's red soil, "
+            "Malnad forest canopies, and traditional sowing calendars. Flattening it to "
+            "'early rainy season' erases agro-forestry timing and ecological memory."
+        ),
+        "category": "Ecological & Seasonal Wisdom",
+        "script": "ಮುಂಗಾರು",
+    },
+    {
+        "word": "Sawan (सावन)",
+        "romanized": "Sawan",
+        "language": "Hindi",
+        "english_translation": "rainy month",
+        "back_translation": "wet summer month",
+        "cultural_context": (
+            "Sawan (Shravana) is the emerald peak monsoon month uniting swollen rivers, "
+            "paddy transplanting, folk songs, and communal gratitude for Earth's renewal — "
+            "far richer than a calendar rainfall label."
+        ),
+        "category": "Ecological & Seasonal Wisdom",
+        "script": "सावन",
+    },
+    {
+        "word": "Vasudhaiva Kutumbakam (वसुधैव कुटुम्बकम्)",
+        "romanized": "Vasudhaiva Kutumbakam",
+        "language": "Hindi",
+        "english_translation": "the world is one family",
+        "back_translation": "global interconnected community",
+        "cultural_context": (
+            "From the Maha Upanishad: Earth ('vasudha') itself — including rivers, forests, "
+            "and all creatures — forms one interdependent household deserving ecological "
+            "kinship and shared stewardship, beyond geopolitical globalization."
+        ),
+        "category": "Ecological & Seasonal Wisdom",
+        "script": "वसुधैव कुटुम्बकम्",
+    },
+    {
+        "word": "Panchamahabhuta (पंचमहाभूत)",
+        "romanized": "Panchamahabhuta",
+        "language": "Marathi",
+        "english_translation": "five elements",
+        "back_translation": "basic types of physical matter",
+        "cultural_context": (
+            "Panchamahabhuta frames earth, water, fire, air, and space as interconnected "
+            "living matrices uniting human health with biosphere stewardship — teaching "
+            "that harming the environment harms our own bodies."
+        ),
+        "category": "Ecological & Seasonal Wisdom",
+        "script": "पंचमहाभूत",
+    },
+
     # ─── CONTROL WORDS (well-translated, should score LOW distortion) ─────────
     {
         "word": "Computer",

@@ -30,3 +30,10 @@ build/
 dist/
 node_modules/
 Live Dashboard/
+
+roadmap_outputs/
+write_application_emails.py
+write_emails.py
+write_html_emails.py
+write_professor_emails.py
+automate_roadmap.py
