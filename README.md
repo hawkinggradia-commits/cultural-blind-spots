@@ -24,7 +24,7 @@ Auditing culturally unique Indian kinship, philosophical, and idiomatic terms us
 
 ---
 
-## Interactive 6-Tab Research Lab
+## Interactive 7-Tab Research Lab
 
 1. **Tab 1 — Multi-Hop “Semantic Telephone” Simulator & Triangle Lab**
    - Top 4 KPI cards: Baseline Mean Drift (`0.8379`), Angular Meaning Shift ($\theta^\circ$), Mean Tokenization Tax ($\times$), and Anchor Repair Gain (`%`).
@@ -43,12 +43,16 @@ Auditing culturally unique Indian kinship, philosophical, and idiomatic terms us
    - Interactive 3-domain safeguard tool covering **Rural Healthcare** (*ushna / body heat*, *ghabrahat / sinking heart*, *chills inside bones*, *eyes darkening*), **Agriculture & Land Records** (*Pahani / RTC*, *Khata mutation*, *Kharif / Rabi*, *Batai*, *Cheruvu Ayacut*, *Pattadar Passbook*), and **Education & Classroom Dignity** (*jīvakale*, *peṭ kāṭkar paṛhānā*, *ēṭṭuc curaikkāy*) using [`data/high_stakes_harms.json`](data/high_stakes_harms.json).
    - Includes a **1-click “Copy Safe Context Prompt”** box, offline custom field-phrase prompt builder, risk-reduction chart, and downloadable **Practitioner Safeguard Prompt Pack (Markdown & CSV)**.
 
-5. **Tab 5 — Cross-Lingual Atlas & 2025–2026 Research Context**
+5. **Tab 5 — Preserve a Word From Your Culture (Open Community Archive)**
+   - Participatory keepsake generator inviting visitors from any culture worldwide to submit a word from their family's language.
+   - Runs instant offline Tokenization Tax + Cultural Context Anchor preview, exports downloadable **SVG**, printable **HTML**, and **Markdown** Cultural Preservation Cards, and provides a pre-filled **Submit to Open Community Dataset (via GitHub)** Issue button (zero backend database needed).
+
+6. **Tab 6 — Cross-Lingual Atlas & 2025–2026 Research Context**
    - Interactive **2D PCA Vector Space Map** (`scikit-learn`) of all 9 Indian languages vs. English literal anchors.
    - **9-Language × 4-Category Drift Heatmap** (*Kinship & Honorifics*, *Philosophy*, *Everyday Idioms*, *Literal Controls*).
    - Research positioning alongside **BharatBBQ (2025)**, **AI4Bharat Indic-Bias (2025)**, **MILU (NAACL 2025)**, **Indic-QA Benchmark (NAACL 2025)**, and **mmBERT (Sept 2025)**.
 
-6. **Tab 6 — Formal Math, Transparency & 1-Click Export**
+7. **Tab 7 — Formal Math, Transparency & 1-Click Export**
    - `st.latex` definitions for Cosine Similarity, Three-Way Triangle Drift, Angular Shift, Multi-Hop Decay Rate, Token Fertility Ratio, and Anchor Repair Gain.
    - Reproducibility note + one-click **CSV / JSON Audit Report** exports and **BibTeX** citation.
 

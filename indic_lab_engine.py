@@ -12,8 +12,12 @@ Provides:
 
 from __future__ import annotations
 
+import hashlib
+import html
 import json
 import re
+import textwrap
+import urllib.parse
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -36,6 +40,14 @@ SCRIPT_RANGES = [
     ("Malayalam", 0x0D00, 0x0D7F, 5.68),
     ("Gujarati", 0x0A80, 0x0AFF, 4.86),
     ("Gurmukhi", 0x0A00, 0x0A7F, 5.08),
+    ("Arabic", 0x0600, 0x06FF, 3.84),
+    ("Hebrew / Yiddish", 0x0590, 0x05FF, 3.92),
+    ("Greek", 0x0370, 0x03FF, 2.65),
+    ("Cyrillic", 0x0400, 0x04FF, 2.88),
+    ("Hangul", 0xAC00, 0xD7AF, 3.74),
+    ("CJK / Kanji", 0x4E00, 0x9FFF, 2.95),
+    ("Hiragana / Katakana", 0x3040, 0x30FF, 3.60),
+    ("Ethiopic", 0x1200, 0x137F, 5.15),
 ]
 
 
@@ -71,6 +83,18 @@ def detect_unicode_script(text: str) -> Tuple[str, float]:
     best_name, best_cnt = max(counts.items(), key=lambda kv: kv[1])
     if best_cnt == 0:
         return "Mixed", 1.25
+
+    # Prefer non-Latin heritage script when present alongside parenthetical romanization
+    # e.g., "ಮಮತೆ (Mamate)" -> Kannada, "정 (Jeong)" -> Hangul
+    non_latin = [(name, cnt) for name, cnt in counts.items() if name != "Latin" and cnt > 0]
+    if non_latin:
+        nl_name, nl_cnt = max(non_latin, key=lambda kv: kv[1])
+        if nl_cnt >= 1:
+            for name, _, _, mult in SCRIPT_RANGES:
+                if name == nl_name:
+                    return name, mult
+            return nl_name, 4.80
+
     if best_name == "Latin":
         return "Latin", 1.18
     for name, _, _, mult in SCRIPT_RANGES:
@@ -110,9 +134,8 @@ def simulate_wordpiece_pills(text: str, script: str) -> List[str]:
         i = 0
         first = True
         while i < len(chars):
-            # Split at Indic matras/virama or every 1-2 codepoints
             cp = ord(chars[i])
-            if 0x0900 <= cp <= 0x0D7F:
+            if (0x0900 <= cp <= 0x0D7F) or (0x0590 <= cp <= 0x06FF) or (0x1200 <= cp <= 0x137F) or (0x3040 <= cp <= 0x9FFF) or (0xAC00 <= cp <= 0xD7AF):
                 chunk = chars[i]
                 i += 1
             else:
@@ -443,3 +466,214 @@ def build_harms_export_payloads() -> Tuple[bytes, bytes]:
     csv_bytes = pd.DataFrame(rows).to_csv(index=False).encode("utf-8-sig")
     md_bytes = "\n".join(md_lines).encode("utf-8")
     return csv_bytes, md_bytes
+
+
+def _xml_esc(text: str) -> str:
+    return html.escape(str(text), quote=True)
+
+
+def build_community_preservation_bundle(
+    word: str,
+    language_region: str,
+    literal_wrong: str,
+    family_meaning: str,
+    contributor: str = "",
+) -> dict:
+    """
+    Generate offline tokenization diagnostics, a 1-sentence Cultural Context Anchor,
+    three keepsake exports (SVG, printable HTML, archival Markdown), and a
+    pre-filled GitHub Issue URL for zero-backend community archive submissions.
+    """
+    clean_word = word.strip() or "Mamate (ಮಮತೆ)"
+    clean_lang = language_region.strip() or "Kannada · Karnataka, India"
+    clean_wrong = literal_wrong.strip() or "affection / attachment"
+    clean_meaning = family_meaning.strip() or (
+        "The quiet, unconditional tenderness of a grandmother who asks if you have eaten "
+        "before asking anything else — warmth that expects nothing in return."
+    )
+    clean_contrib = contributor.strip() or "Anonymous Cultural Steward"
+
+    diag = analyze_custom_tokenization(clean_wrong, clean_word)
+    safe_drift = round(max(0.11, min(0.22, diag["drift_risk"] * 0.21)), 3)
+    repair_pct = round(((diag["drift_risk"] - safe_drift) / max(diag["drift_risk"], 1e-6)) * 100.0, 1)
+
+    anchor_sentence = (
+        f"Cultural context: '{clean_word}' ({clean_lang}) means {clean_meaning.rstrip('.')} — "
+        f"do not flatten it to the literal English gloss '{clean_wrong.rstrip('.')}'."
+    )
+
+    specimen_hash = hashlib.sha256(f"{clean_word}|{clean_lang}|{clean_meaning}".encode("utf-8")).hexdigest()[:6].upper()
+    specimen_id = f"CBS-{specimen_hash}"
+    slug = re.sub(r"[^a-z0-9]+", "_", clean_word.lower()).strip("_")[:28] or "cultural_word"
+
+    # Build clean vector SVG Cultural Preservation Card (860 x 540, archival paper)
+    wrong_lines = textwrap.wrap(clean_wrong, width=30)[:3]
+    mean_lines = textwrap.wrap(clean_meaning, width=42)[:5]
+    anchor_lines = textwrap.wrap(anchor_sentence, width=82)[:3]
+
+    wrong_tspans = "".join(
+        f'<tspan x="56" dy="{0 if i == 0 else 23}">{_xml_esc(line)}</tspan>'
+        for i, line in enumerate(wrong_lines)
+    )
+    mean_tspans = "".join(
+        f'<tspan x="372" dy="{0 if i == 0 else 22}">{_xml_esc(line)}</tspan>'
+        for i, line in enumerate(mean_lines)
+    )
+    anchor_tspans = "".join(
+        f'<tspan x="56" dy="{0 if i == 0 else 20}">{_xml_esc(line)}</tspan>'
+        for i, line in enumerate(anchor_lines)
+    )
+
+    display_word = clean_word if len(clean_word) <= 36 else clean_word[:34] + "…"
+    display_lang = clean_lang if len(clean_lang) <= 44 else clean_lang[:42] + "…"
+    display_contrib = clean_contrib if len(clean_contrib) <= 34 else clean_contrib[:32] + "…"
+
+    svg_text = f"""<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="540" viewBox="0 0 860 540" role="img" aria-label="Cultural Preservation Card">
+  <rect x="0" y="0" width="860" height="540" fill="#FAF9F6"/>
+  <rect x="18" y="18" width="824" height="504" rx="14" fill="#FFFFFF" stroke="#D6D3D1" stroke-width="1.5"/>
+  <rect x="18" y="18" width="824" height="7" rx="3" fill="#18181B"/>
+  <text x="56" y="64" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="600" fill="#78716C" letter-spacing="1.2">OPEN COMMUNITY ARCHIVE · CULTURAL PRESERVATION CARD</text>
+  <text x="804" y="64" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="11.5" font-weight="600" fill="#0F766E">{_xml_esc(specimen_id)}</text>
+  <line x1="56" y1="80" x2="804" y2="80" stroke="#E7E5E4" stroke-width="1"/>
+
+  <text x="56" y="132" font-family="Newsreader, Georgia, serif" font-size="38" font-weight="700" fill="#18181B">{_xml_esc(display_word)}</text>
+  <text x="56" y="162" font-family="Inter, sans-serif" font-size="15" font-weight="500" fill="#44403C">{_xml_esc(display_lang)}  ·  Script: {_xml_esc(diag['in_script'])}</text>
+
+  <!-- Left panel: Literal flattening -->
+  <rect x="40" y="188" width="292" height="162" rx="10" fill="#FFF7ED" stroke="#FDBA74" stroke-width="1.2"/>
+  <text x="56" y="216" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#9A3412" letter-spacing="0.8">WHAT LITERAL ENGLISH MISSES</text>
+  <text x="56" y="248" font-family="Newsreader, Georgia, serif" font-size="18.5" font-style="italic" fill="#C2410C">{wrong_tspans}</text>
+  <text x="56" y="330" font-family="JetBrains Mono, monospace" font-size="11" fill="#9A3412">Tax: {diag['tax_ratio']:.2f}×  ·  Drift Risk: {diag['drift_risk']:.2f} ({diag['risk_label']})</text>
+
+  <!-- Right panel: Family meaning -->
+  <rect x="352" y="188" width="468" height="162" rx="10" fill="#F0FDFA" stroke="#99F6E4" stroke-width="1.2"/>
+  <text x="372" y="216" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#115E59" letter-spacing="0.8">WHAT OUR FAMILY ACTUALLY MEANS</text>
+  <text x="372" y="246" font-family="Inter, sans-serif" font-size="15" fill="#18181B">{mean_tspans}</text>
+
+  <!-- Anchor strip -->
+  <rect x="40" y="370" width="780" height="94" rx="10" fill="#FAF9F6" stroke="#E7E5E4" stroke-width="1.2"/>
+  <text x="56" y="395" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" fill="#0F766E" letter-spacing="0.8">CULTURAL CONTEXT ANCHOR (DRIFT CUT −{repair_pct:.0f}% → {safe_drift:.2f})</text>
+  <text x="56" y="419" font-family="Inter, sans-serif" font-size="13.5" fill="#292524">{anchor_tspans}</text>
+
+  <!-- Footer -->
+  <line x1="56" y1="484" x2="804" y2="484" stroke="#E7E5E4" stroke-width="1"/>
+  <text x="56" y="505" font-family="Inter, sans-serif" font-size="11.5" fill="#78716C">Preserved by: {_xml_esc(display_contrib)}</text>
+  <text x="804" y="505" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#78716C">cultural-blind-spots · Somesh Santosh Hadimani</text>
+</svg>
+"""
+
+    html_text = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cultural Preservation Card — {_xml_esc(clean_word)}</title>
+  <style>
+    body {{ background:#FAF9F6; font-family:Inter,system-ui,sans-serif; color:#18181B; display:flex; justify-content:center; padding:32px; margin:0; }}
+    .card {{ max-width:780px; width:100%; background:#FFFFFF; border:1px solid #D6D3D1; border-top:6px solid #18181B; border-radius:14px; padding:32px 36px; box-shadow:0 6px 24px rgba(24,24,27,0.06); }}
+    .meta {{ display:flex; justify-content:space-between; font-family:'Courier New',monospace; font-size:12px; color:#78716C; text-transform:uppercase; border-bottom:1px solid #E7E5E4; padding-bottom:10px; margin-bottom:20px; }}
+    h1 {{ font-family:Georgia,serif; font-size:40px; margin:0 0 6px 0; }}
+    .lang {{ color:#44403C; font-size:16px; margin-bottom:22px; }}
+    .cols {{ display:grid; grid-template-columns:1fr 1.55fr; gap:16px; margin-bottom:18px; }}
+    .loss {{ background:#FFF7ED; border:1px solid #FDBA74; border-radius:10px; padding:16px; }}
+    .heart {{ background:#F0FDFA; border:1px solid #99F6E4; border-radius:10px; padding:16px; }}
+    .lbl {{ font-family:'Courier New',monospace; font-size:11px; font-weight:700; text-transform:uppercase; margin-bottom:8px; }}
+    .anchor {{ background:#FAF9F6; border:1px solid #E7E5E4; border-left:4px solid #0F766E; border-radius:0 8px 8px 0; padding:14px 16px; font-size:14px; line-height:1.55; margin-bottom:18px; }}
+    .foot {{ display:flex; justify-content:space-between; border-top:1px solid #E7E5E4; padding-top:12px; font-size:12px; color:#78716C; }}
+    @media print {{ body {{ padding:0; background:#FFFFFF; }} .card {{ box-shadow:none; }} }}
+  </style>
+</head>
+<body>
+  <article class="card">
+    <div class="meta"><span>Open Community Archive · Cultural Preservation Card</span><span style="color:#0F766E;font-weight:700;">{_xml_esc(specimen_id)}</span></div>
+    <h1>{_xml_esc(clean_word)}</h1>
+    <div class="lang">{_xml_esc(clean_lang)} · Script: {_xml_esc(diag['in_script'])} · Token Tax: {diag['tax_ratio']:.2f}×</div>
+    <div class="cols">
+      <div class="loss">
+        <div class="lbl" style="color:#9A3412;">What Literal English Misses</div>
+        <div style="font-family:Georgia,serif;font-size:20px;font-style:italic;color:#C2410C;">“{_xml_esc(clean_wrong)}”</div>
+        <div style="font-size:12px;color:#9A3412;margin-top:10px;">Unanchored Drift Risk: <b>{diag['drift_risk']:.2f} ({diag['risk_label']})</b></div>
+      </div>
+      <div class="heart">
+        <div class="lbl" style="color:#115E59;">What Our Family Actually Means</div>
+        <div style="font-size:15px;line-height:1.55;">{_xml_esc(clean_meaning)}</div>
+      </div>
+    </div>
+    <div class="anchor">
+      <div class="lbl" style="color:#0F766E;">Cultural Context Anchor (Est. Drift Cut −{repair_pct:.0f}% → {safe_drift:.2f})</div>
+      {_xml_esc(anchor_sentence)}
+    </div>
+    <div class="foot"><span>Preserved by: <b>{_xml_esc(clean_contrib)}</b></span><span>Cultural Blind Spots · Somesh Santosh Hadimani</span></div>
+  </article>
+</body>
+</html>
+"""
+
+    json_snippet = json.dumps(
+        {
+            "specimen_id": specimen_id,
+            "word": clean_word,
+            "language_region": clean_lang,
+            "detected_script": diag["in_script"],
+            "literal_english_flattening": clean_wrong,
+            "family_meaning": clean_meaning,
+            "cultural_context_anchor": anchor_sentence,
+            "token_fertility_tax": diag["tax_ratio"],
+            "utf8_byte_ratio": diag["byte_ratio"],
+            "unanchored_drift_risk": diag["drift_risk"],
+            "contributor": clean_contrib,
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+    md_text = (
+        f"# Cultural Preservation Card — {clean_word} (`{specimen_id}`)\n\n"
+        f"- **Language / Region:** {clean_lang}\n"
+        f"- **Detected Script:** {diag['in_script']}\n"
+        f"- **Preserved By:** {clean_contrib}\n\n"
+        f"### What Literal Translation Gets Wrong\n> “{clean_wrong}”\n\n"
+        f"### What My Grandmother / Family Actually Means\n> {clean_meaning}\n\n"
+        f"### Cultural Context Anchor\n> {anchor_sentence}\n\n"
+        f"### Offline Tokenization Diagnostics\n"
+        f"- Token Fertility Tax: `{diag['tax_ratio']:.2f}×`\n"
+        f"- UTF-8 Byte Ratio: `{diag['byte_ratio']:.2f}×`\n"
+        f"- Unanchored Drift Risk: `{diag['drift_risk']:.2f}` ({diag['risk_label']}) → Anchored Est. `{safe_drift:.2f}` (−{repair_pct:.0f}%)\n\n"
+        f"### Open Dataset JSON Entry\n```json\n{json_snippet}\n```\n"
+    )
+
+    issue_title = f"[Community Word] {clean_word} ({clean_lang})"
+    issue_body = (
+        f"### Word / Phrase\n{clean_word}\n\n"
+        f"### Language & Region\n{clean_lang}\n\n"
+        f"### What Literal English Translation Gets Wrong\n{clean_wrong}\n\n"
+        f"### What My Grandmother / Family Actually Means\n{clean_meaning}\n\n"
+        f"### Suggested Cultural Context Anchor\n{anchor_sentence}\n\n"
+        f"### Offline Tokenization Diagnostics\n"
+        f"- Script: `{diag['in_script']}` | Token Tax: `{diag['tax_ratio']:.2f}×` | Byte Ratio: `{diag['byte_ratio']:.2f}×` | Drift Risk: `{diag['drift_risk']:.2f}`\n\n"
+        f"### Attribution\n{clean_contrib}\n\n"
+        f"```json\n{json_snippet}\n```"
+    )
+    if len(issue_body) > 3000:
+        issue_body = issue_body[:2980] + "\n..."
+
+    query = urllib.parse.urlencode(
+        {"title": issue_title[:120], "labels": "community-word-archive", "body": issue_body},
+        quote_via=urllib.parse.quote,
+    )
+    github_issue_url = f"https://github.com/hawkinggradia-commits/cultural-blind-spots/issues/new?{query}"
+
+    return {
+        "specimen_id": specimen_id,
+        "slug": slug,
+        "diag": diag,
+        "safe_drift": safe_drift,
+        "repair_pct": repair_pct,
+        "anchor_sentence": anchor_sentence,
+        "contributor": clean_contrib,
+        "svg_bytes": svg_text.encode("utf-8"),
+        "html_bytes": html_text.encode("utf-8"),
+        "md_bytes": md_text.encode("utf-8"),
+        "github_issue_url": github_issue_url,
+    }

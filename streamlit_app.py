@@ -21,6 +21,7 @@ import streamlit as st
 from indic_lab_engine import (
     analyze_custom_tokenization,
     build_bridges_export_payloads,
+    build_community_preservation_bundle,
     build_custom_safe_prompt,
     build_export_payloads,
     build_harms_export_payloads,
@@ -653,6 +654,87 @@ html, body, [class*="css"] {
     line-height: 1.5;
     color: #292524;
     margin: 0.35rem 0 0 0;
+}
+
+/* Keepsake Cultural Preservation Card (Community Archive) */
+.keepsake-card {
+    background: var(--card);
+    border: 1px solid var(--border-strong);
+    border-top: 5px solid var(--ink);
+    border-radius: 12px;
+    padding: 1.35rem 1.5rem;
+    box-shadow: 0 4px 18px rgba(24, 24, 27, 0.05);
+    margin-bottom: 0.9rem;
+}
+.keepsake-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.67rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--ink-muted);
+    padding-bottom: 0.55rem;
+    margin-bottom: 0.7rem;
+    border-bottom: 1px solid var(--border);
+}
+.keepsake-word {
+    font-family: 'Newsreader', 'Noto Sans Kannada', 'Noto Sans Devanagari', 'Noto Sans Tamil',
+                 'Noto Sans Telugu', 'Noto Sans Bengali', 'Noto Sans Malayalam', 'Noto Sans Gujarati',
+                 'Noto Sans Gurmukhi', 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans Arabic', Georgia, serif;
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--ink);
+    margin: 0;
+}
+.keepsake-lang {
+    font-size: 0.88rem;
+    color: var(--ink-soft);
+    margin: 0.2rem 0 0.85rem 0;
+}
+.keepsake-cols {
+    display: grid;
+    grid-template-columns: 1fr 1.45fr;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+@media (max-width: 720px) {
+    .keepsake-cols { grid-template-columns: 1fr; }
+}
+.keepsake-loss {
+    background: var(--drift-soft);
+    border: 1px solid var(--drift-border);
+    border-radius: 9px;
+    padding: 0.85rem 0.95rem;
+}
+.keepsake-heart {
+    background: var(--preserve-soft);
+    border: 1px solid var(--preserve-border);
+    border-radius: 9px;
+    padding: 0.85rem 0.95rem;
+}
+.keepsake-anchor {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--preserve);
+    border-radius: 0 8px 8px 0;
+    padding: 0.7rem 0.95rem;
+    font-size: 0.82rem;
+    line-height: 1.48;
+    color: var(--ink-soft);
+}
+.keepsake-foot {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.73rem;
+    color: var(--ink-muted);
+    margin-top: 0.75rem;
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border);
 }
 
 .footer-editorial {
@@ -1432,13 +1514,14 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    tab1, tab2, tab_bridges, tab_harms, tab3, tab4 = st.tabs([
+    tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab3, tab4 = st.tabs([
         "1 · Telephone Lab",
         "2 · Token X-Ray",
         "3 · Cultural Bridges",
         "4 · Harm Auditor",
-        "5 · Drift Atlas",
-        "6 · Math & Export",
+        "5 · Preserve a Word",
+        "6 · Drift Atlas",
+        "7 · Math & Export",
     ])
 
     # ═════════════════════════════════════════════════════════════════════════
@@ -1942,7 +2025,200 @@ def main() -> None:
                 )
 
     # ═════════════════════════════════════════════════════════════════════════
-    # TAB 5 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
+    # TAB 5 — PRESERVE A WORD FROM YOUR CULTURE (OPEN COMMUNITY ARCHIVE)
+    # ═════════════════════════════════════════════════════════════════════════
+    with tab_preserve:
+        st.markdown('<div class="sec-h">Preserve a Word From Your Culture</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="bridge-lead">'
+            'Every family carries at least one word that refuses to fit inside an English dictionary. '
+            'Whether you are a student, professor, admissions reader, or grandparent anywhere in the world — '
+            'type a word from your home below to preview its <b>Tokenization Tax</b>, generate a keepsake '
+            '<b>Cultural Preservation Card</b>, and contribute it to the open archive via GitHub (free, zero account database needed).'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+
+        starters = {
+            "Kannada · Mamate (ಮಮತೆ)": (
+                "ಮಮತೆ (Mamate)",
+                "Kannada · North Karnataka, India",
+                "affection / attachment",
+                "The quiet, unconditional tenderness of a grandmother who asks whether you have eaten before asking anything else — warmth that expects nothing back.",
+                "Community Example",
+            ),
+            "Korean · Jeong (정)": (
+                "정 (Jeong)",
+                "Korean · South Korea",
+                "affection / fondness",
+                "An invisible, enduring bond forged through shared meals, patience, and small silent kindnesses over years — even between people who rarely say 'I love you.'",
+                "Community Example",
+            ),
+            "Spanish · Sobremesa": (
+                "Sobremesa",
+                "Spanish · Spain & Latin America",
+                "after-dinner chat",
+                "The unhurried, golden hour after a meal when no one clears the table because everyone is still talking, laughing, and belonging together.",
+                "Community Example",
+            ),
+            "Yiddish · Naches (נחת)": (
+                "נחת (Naches)",
+                "Yiddish · Ashkenazi Heritage",
+                "pride / satisfaction",
+                "The overflowing, humble joy in your chest when you watch someone you raised or mentored bloom into their own kind of goodness.",
+                "Community Example",
+            ),
+            "Welsh · Hiraeth": (
+                "Hiraeth",
+                "Welsh · Cymru (Wales)",
+                "homesickness / nostalgia",
+                "A deep longing for a home, valley, or season of belonging that lives inside your memory — even if you can never quite return to it as it was.",
+                "Community Example",
+            ),
+        }
+
+        starter_choice = st.selectbox(
+            "Load an Inspiration Starter (or overwrite any field with your own family word)",
+            options=list(starters.keys()),
+            index=0,
+            key="preserve_starter_select",
+        )
+        if st.session_state.get("_last_preserve_starter") != starter_choice:
+            sw, sl, swrong, smeaning, scol = starters[starter_choice]
+            st.session_state["preserve_word"] = sw
+            st.session_state["preserve_lang"] = sl
+            st.session_state["preserve_wrong"] = swrong
+            st.session_state["preserve_meaning"] = smeaning
+            st.session_state["preserve_contrib"] = scol
+            st.session_state["_last_preserve_starter"] = starter_choice
+
+        p_left, p_right = st.columns([1.05, 1.28])
+        with p_left:
+            st.markdown("##### Your Family’s Word")
+            v_word = st.text_input(
+                "Word or Phrase (Native Script + Transliteration)",
+                key="preserve_word",
+                placeholder="e.g., ಮಮತೆ (Mamate), 정 (Jeong), Saudade…",
+            )
+            v_lang = st.text_input(
+                "Language & Region / Heritage",
+                key="preserve_lang",
+                placeholder="e.g., Kannada · Belagavi, India",
+            )
+            v_wrong = st.text_input(
+                "What Literal Translation Gets Wrong",
+                key="preserve_wrong",
+                placeholder="e.g., affection / attachment",
+            )
+            v_meaning = st.text_area(
+                "What Your Grandmother / Family Actually Means By It",
+                height=115,
+                key="preserve_meaning",
+                placeholder="Describe the lived feeling, memory, or moment this word holds…",
+            )
+            v_contrib = st.text_input(
+                "Optional Attribution (Name, Family, or Hometown)",
+                key="preserve_contrib",
+                placeholder="Anonymous Cultural Steward",
+            )
+
+        bundle = build_community_preservation_bundle(
+            word=v_word,
+            language_region=v_lang,
+            literal_wrong=v_wrong,
+            family_meaning=v_meaning,
+            contributor=v_contrib,
+        )
+        diag = bundle["diag"]
+
+        with p_right:
+            st.markdown("##### Live Keepsake Preview")
+            st.markdown(
+                f"""
+<div class="keepsake-card">
+  <div class="keepsake-meta">
+    <span>Open Community Archive · Preservation Card</span>
+    <span style="color:#0F766E;font-weight:700;">{html.escape(bundle["specimen_id"])}</span>
+  </div>
+  <div class="keepsake-word">{html.escape(v_word.strip() or "Mamate (ಮಮತೆ)")}</div>
+  <div class="keepsake-lang">{html.escape(v_lang.strip() or "Kannada · Karnataka, India")} &nbsp;·&nbsp; Script: <b>{html.escape(diag["in_script"])}</b></div>
+  <div class="keepsake-cols">
+    <div class="keepsake-loss">
+      <div class="lit-venue" style="color:#9A3412;">What Literal English Misses</div>
+      <div style="font-family:'Newsreader',Georgia,serif;font-size:1.18rem;font-style:italic;color:#C2410C;margin-top:0.25rem;">“{html.escape(v_wrong.strip() or "affection / attachment")}”</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:0.70rem;color:#9A3412;margin-top:0.45rem;">Tax: {diag["tax_ratio"]:.2f}× · Risk: {diag["drift_risk"]:.2f} ({diag["risk_label"]})</div>
+    </div>
+    <div class="keepsake-heart">
+      <div class="lit-venue" style="color:#115E59;">What Our Family Actually Means</div>
+      <div style="font-size:0.86rem;line-height:1.5;color:#18181B;margin-top:0.25rem;">{html.escape(v_meaning.strip() or "Warm unconditional care passed down across generations.")}</div>
+    </div>
+  </div>
+  <div class="keepsake-anchor">
+    <div class="lit-venue" style="color:#0F766E;margin-bottom:0.2rem;">Auto-Generated Cultural Context Anchor (Est. Drift Cut −{bundle["repair_pct"]:.0f}% → {bundle["safe_drift"]:.2f})</div>
+    {html.escape(bundle["anchor_sentence"])}
+  </div>
+  <div class="keepsake-foot">
+    <span>Preserved by: <b>{html.escape(bundle["contributor"])}</b></span>
+    <span>cultural-blind-spots · Open Archive</span>
+  </div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+            # Instant Offline Tokenization Tax preview
+            pills_html = _render_token_pills(diag["in_tokens"][:48], lambda t: "tok-frag" if t.startswith("##") else "")
+            st.markdown(
+                f"""
+<div class="token-box" style="margin-bottom:0.55rem;">
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.4rem;">
+    <b style="font-size:0.82rem;">Instant Subword Fragmentation Preview ({html.escape(diag['in_script'])})</b>
+    <span class="tag-pill" style="color:#9A3412;border-color:#FDBA74;background:#FFF7ED;">{diag['tax_ratio']:.2f}× Token Tax · {diag['byte_ratio']:.2f}× UTF-8 Bytes</span>
+  </div>
+  {pills_html}
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+        st.markdown("##### 1-Click Share, Keep & Contribute (100% Free · Zero Backend)")
+        st.link_button(
+            "Submit to Open Community Dataset (via GitHub) ↗",
+            url=bundle["github_issue_url"],
+            type="primary",
+            **_fw(st.link_button),
+        )
+        dl_c1, dl_c2, dl_c3 = st.columns(3)
+        with dl_c1:
+            st.download_button(
+                "Download Preservation Card (.svg)",
+                data=bundle["svg_bytes"],
+                file_name=f"cultural_card_{bundle['slug']}.svg",
+                mime="image/svg+xml",
+                **_fw(st.download_button),
+            )
+        with dl_c2:
+            st.download_button(
+                "Download Printable Card (.html)",
+                data=bundle["html_bytes"],
+                file_name=f"cultural_card_{bundle['slug']}.html",
+                mime="text/html",
+                **_fw(st.download_button),
+            )
+        with dl_c3:
+            st.download_button(
+                "Download Archival Record (.md)",
+                data=bundle["md_bytes"],
+                file_name=f"cultural_card_{bundle['slug']}.md",
+                mime="text/markdown",
+                **_fw(st.download_button),
+            )
+
+        with st.expander("Copy Generated Cultural Context Anchor Text"):
+            st.code(bundle["anchor_sentence"], language="markdown")
+
+    # ═════════════════════════════════════════════════════════════════════════
+    # TAB 6 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
     # ═════════════════════════════════════════════════════════════════════════
     with tab3:
         atlas_model = st.selectbox(
