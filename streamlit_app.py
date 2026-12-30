@@ -1212,6 +1212,7 @@ def _build_atlas_pca_fig(atlas: dict, model_key: str) -> go.Figure:
     cat_colors = {
         "Kinship & Honorifics": "#C2410C",
         "Philosophy": "#7C2D12",
+        "Ecological & Seasonal Wisdom": "#15803D",
         "Everyday Idioms": "#B45309",
         "Literal Controls": "#0F766E",
     }
@@ -1723,6 +1724,8 @@ def main() -> None:
         st.session_state["_tab_idx"] = 0
     if "t1_concept_select" not in st.session_state:
         st.session_state["t1_concept_select"] = "kn_abhimana"
+    if "t1_cat_filter" not in st.session_state:
+        st.session_state["t1_cat_filter"] = "All Categories"
     if "t1_model_select" not in st.session_state:
         st.session_state["t1_model_select"] = "all-MiniLM-L6-v2"
     if "t1_anchor_toggle" not in st.session_state:
@@ -1782,6 +1785,7 @@ def main() -> None:
                 type="primary" if st.session_state["tour_step"] == 1 else "secondary",
                 **_fw(st.button),
             ):
+                st.session_state["t1_cat_filter"] = "All Categories"
                 st.session_state["t1_concept_select"] = "kn_abhimana"
                 st.session_state["t1_model_select"] = "all-MiniLM-L6-v2"
                 st.session_state["t1_anchor_toggle"] = False
@@ -1812,6 +1816,7 @@ def main() -> None:
             ):
                 st.session_state["bridge_select"] = "kn_ooru"
                 st.session_state["bridge_view_radio"] = "Focused Radial Empathy Network"
+                st.session_state["t1_cat_filter"] = "All Categories"
                 st.session_state["t1_concept_select"] = "kn_abhimana"
                 st.session_state["t1_anchor_toggle"] = True
                 st.session_state["_tab_idx"] = 2
@@ -1878,11 +1883,24 @@ def main() -> None:
     # ═════════════════════════════════════════════════════════════════════════
     with tab1:
         concept_map: Dict[str, dict] = {c["id"]: c for c in concepts}
-        c_col1, c_col2, c_col3 = st.columns([1.85, 1.45, 1.25])
+        t1_cat_options = ["All Categories", *[cat for cat in data["categories"] if cat != "Literal Controls"]]
+        c_col0, c_col1, c_col2, c_col3 = st.columns([1.25, 1.80, 1.35, 1.15])
+        with c_col0:
+            sel_t1_cat = st.selectbox(
+                "Category Filter",
+                options=t1_cat_options,
+                key="t1_cat_filter",
+            )
+        t1_filtered_ids = [
+            c["id"] for c in concepts
+            if sel_t1_cat == "All Categories" or c["category"] == sel_t1_cat
+        ]
+        if st.session_state.get("t1_concept_select") not in t1_filtered_ids:
+            st.session_state["t1_concept_select"] = t1_filtered_ids[0]
         with c_col1:
             sel_concept_id = st.selectbox(
                 "Cultural Concept (9 Indian Languages)",
-                options=list(concept_map.keys()),
+                options=t1_filtered_ids,
                 format_func=lambda cid: f"{concept_map[cid]['language']} · {concept_map[cid]['romanized']} ({concept_map[cid]['native']}) — {concept_map[cid]['category']}",
                 key="t1_concept_select",
             )
@@ -2039,7 +2057,7 @@ def main() -> None:
         xray_cid = st.selectbox(
             "Load a Benchmark Concept into X-Ray",
             options=list(concept_map.keys()),
-            format_func=lambda cid: f"{concept_map[cid]['language']} · {concept_map[cid]['romanized']} ({concept_map[cid]['native']})",
+            format_func=lambda cid: f"{concept_map[cid]['language']} · {concept_map[cid]['romanized']} ({concept_map[cid]['native']}) [{concept_map[cid]['category']}]",
             key="xray_preset_select",
         )
         xc = concept_map[xray_cid]
@@ -2721,7 +2739,7 @@ def main() -> None:
         with k_c2:
             kit_domain = st.radio(
                 "Application Domain",
-                options=["Healthcare", "Education", "Civic Tech", "General Chat"],
+                options=["Healthcare", "Education", "Civic Tech", "Ecology & Climate", "General Chat"],
                 horizontal=False,
                 key="kit_domain_radio",
             )
@@ -2928,21 +2946,32 @@ def main() -> None:
 
         st.markdown(f'<div class="sec-h">{t("t7_pca_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
-            '<div class="sec-sub">Projects all 22 cultural concepts, 9 literal controls, and 4 English category centroids '
-            'from 32-D unit space using <code>scikit-learn</code> PCA. Notice how <i>Literal Controls</i> stay close to their '
-            'English diamond anchors while culturally loaded idioms drift outward.</div>',
+            f'<div class="sec-sub">Projects all {len(concepts)} cultural concepts, {len(data["controls"])} literal controls, '
+            f'and {len(data["categories"])} English category centroids (including <b>Ecological &amp; Seasonal Wisdom</b>) '
+            'from 32-D unit space using <code>scikit-learn</code> PCA.</div>',
             unsafe_allow_html=True,
         )
+        atlas_cat_sel = st.multiselect(
+            "Filter PCA Categories",
+            options=list(data["categories"]),
+            default=list(data["categories"]),
+            key="atlas_cat_filter",
+        )
         atlas_pca = compute_atlas_pca(atlas_model)
-        if low_bw:
-            st.markdown(lite_pca_html(atlas_pca), unsafe_allow_html=True)
+        if atlas_cat_sel and len(atlas_cat_sel) < len(data["categories"]):
+            f_df = atlas_pca["df"][atlas_pca["df"]["category"].isin(atlas_cat_sel)]
+            atlas_pca_view = {"df": f_df, "evr": atlas_pca["evr"]}
         else:
-            st.plotly_chart(_build_atlas_pca_fig(atlas_pca, atlas_model), **_fw(st.plotly_chart), config={"displayModeBar": False})
+            atlas_pca_view = atlas_pca
+        if low_bw:
+            st.markdown(lite_pca_html(atlas_pca_view), unsafe_allow_html=True)
+        else:
+            st.plotly_chart(_build_atlas_pca_fig(atlas_pca_view, atlas_model), **_fw(st.plotly_chart), config={"displayModeBar": False})
 
         st.markdown(f'<div class="sec-h">{t("t7_heat_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
-            '<div class="sec-sub">Compare mean Three-Way Triangle Drift across <b>Kinship & Honorifics</b>, '
-            '<b>Philosophy</b>, <b>Everyday Idioms</b>, and <b>Literal Controls</b>.</div>',
+            '<div class="sec-sub">Compare mean Three-Way Triangle Drift across <b>Kinship &amp; Honorifics</b>, '
+            '<b>Philosophy</b>, <b>Ecological &amp; Seasonal Wisdom</b>, <b>Everyday Idioms</b>, and <b>Literal Controls</b>.</div>',
             unsafe_allow_html=True,
         )
         heat_df = compute_language_category_heatmap(atlas_model)
@@ -2950,6 +2979,15 @@ def main() -> None:
             st.markdown(lite_heatmap_html(heat_df), unsafe_allow_html=True)
         else:
             st.plotly_chart(_build_lang_cat_heatmap(heat_df), **_fw(st.plotly_chart), config={"displayModeBar": False})
+        st.markdown(
+            '<div class="paper-note">'
+            '<b>Why Ecological Drift Matters:</b> When Western-centric encoders flatten <i>Mungaru</i>, <i>Sawan</i>, '
+            '<i>Thinai</i>, <i>Kalboishakhi</i>, or <i>Edavappathi</i> into “rainy season” or “thunderstorm,” AI systems '
+            'quietly erase centuries of Traditional Ecological Knowledge (TEK) — sowing cues, wetland rhythms, sacred groves, '
+            'and planetary kinship ethics (<i>Vasudhaiva Kutumbakam</i>, <i>Panchamahabhuta</i>).'
+            '</div>',
+            unsafe_allow_html=True,
+        )
 
         st.markdown(f'<div class="sec-h">{t("t7_lit_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
@@ -3061,9 +3099,12 @@ def main() -> None:
                 **_fw(st.download_button),
             )
 
-        with st.expander("Preview Export Table (22 Curated Cultural Concepts)"):
+        with st.expander(f"Preview Export Table ({len(exp_df)} Curated Cultural Concepts)"):
+            exp_cat_opts = ["All Categories", *sorted(exp_df["Category"].unique().tolist())]
+            exp_cat = st.selectbox("Filter Preview Category", options=exp_cat_opts, key="export_cat_preview")
+            exp_view = exp_df if exp_cat == "All Categories" else exp_df[exp_df["Category"] == exp_cat]
             st.dataframe(
-                exp_df[["Language", "Category", "Native Term", "Romanized", "English Gloss", "Triangle Drift (1 - mean)", "Angular Shift (deg)", "Token Fertility (x)", "Preservation Grade"]],
+                exp_view[["Language", "Category", "Native Term", "Romanized", "English Gloss", "Triangle Drift (1 - mean)", "Angular Shift (deg)", "Token Fertility (x)", "Preservation Grade"]],
                 hide_index=True,
                 **_fw(st.dataframe),
             )

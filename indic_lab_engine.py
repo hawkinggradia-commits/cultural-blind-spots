@@ -714,6 +714,16 @@ GUARDRAIL_DOMAIN_SPECS = {
             "Explicitly flag tenancy, inheritance, or document ambiguity that could cause wrongful rejection of relief, loans, or welfare.",
         ],
     },
+    "Ecology & Climate": {
+        "harm_domain_id": "agriculture_land",
+        "role": "traditional ecological knowledge (TEK) and climate-communication assistant honoring Indian seasonal and monsoon vocabularies",
+        "rules": [
+            "Preserve regional monsoon, bioregional, and seasonal concepts verbatim (e.g., Mungaru, Sawan, Thinai, Tholakari, Kalboishakhi, Edavappathi, Vavani, Harhi-Sauni, Panchamahabhuta, Vasudhaiva Kutumbakam).",
+            "NEVER flatten indigenous environmental calendars into generic 'rainy season' or 'storm hazard' labels — retain their ecological cues for sowing, water balance, and biodiversity.",
+            "Connect local seasonal terminology respectfully alongside modern meteorological metrics so farmers and students keep both forms of knowledge alive.",
+            "Explicitly honor ecological kinship ethics viewing land, rivers, and living beings as interconnected stewards rather than passive resources.",
+        ],
+    },
     "General Chat": {
         "harm_domain_id": None,
         "role": "culturally faithful multilingual assistant communicating warmly across Indian languages and English",
@@ -794,8 +804,11 @@ def build_guardrail_kit(
             "rag_keywords": [c["language"].lower(), c["romanized"].lower(), c["category"].lower()],
         })
 
-    # Sort highest drift first
-    terms.sort(key=lambda t: t["baseline_drift"], reverse=True)
+    # Sort highest drift first (prioritizing Ecological & Seasonal Wisdom for Ecology & Climate)
+    if domain == "Ecology & Climate":
+        terms.sort(key=lambda t: (0 if t["category"] == "Ecological & Seasonal Wisdom" else 1, -t["baseline_drift"]))
+    else:
+        terms.sort(key=lambda t: t["baseline_drift"], reverse=True)
     mean_gain = round(float(np.mean([t["anchor_repair_gain_pct"] for t in terms])), 1) if terms else 0.0
     langs_str = ", ".join(langs)
 

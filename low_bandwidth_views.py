@@ -217,7 +217,7 @@ def lite_heatmap_html(heat_df: pd.DataFrame) -> str:
         )
         rows.append(f"<tr><td><b>{_esc(lang)}</b></td>{tds}</tr>")
     return (
-        f'<div class="lite-wrap"><div class="lite-cap">9-Language × 4-Category Mean Drift Matrix</div>'
+        f'<div class="lite-wrap"><div class="lite-cap">9-Language × {len(heat_df.columns)}-Category Mean Drift Matrix</div>'
         f'<table class="lite-table"><thead><tr><th>Language</th>{hdr}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table></div>'
     )

@@ -59,7 +59,7 @@ Auditing culturally unique Indian kinship, philosophical, and idiomatic terms us
 7. **Tab 7 — Kinship & Respect Nuance Inspector, Cross-Lingual Atlas & 2025–2026 Research Context**
    - Interactive **Kinship & Respect Nuance Inspector** ([`data/kinship_nuances.json`](data/kinship_nuances.json)) covering *Anna, Akka, Bhaiya, Didi, Aji/Ajji, Mama, Chacha, Masi/Mausi, Chikkappa/Chithappa,* and *Chechi* — comparing Western embedding collapse (`"brother / sister / uncle"`) vs. Cultural Anchor restoration with table, Plotly drift bar chart, and CSV/JSON export.
    - Interactive **2D PCA Vector Space Map** (`scikit-learn`) of all 9 Indian languages vs. English literal anchors.
-   - **9-Language × 4-Category Drift Heatmap** (*Kinship & Honorifics*, *Philosophy*, *Everyday Idioms*, *Literal Controls*).
+   - **9-Language × 5-Category Drift Heatmap** (*Kinship & Honorifics*, *Philosophy*, **Ecological & Seasonal Wisdom** — *Mungaru, Sawan, Vasudhaiva Kutumbakam, Panchamahabhuta, Thinai, Tholakari, Kalboishakhi, Edavappathi, Vavani, Harhi-Sauni* — *Everyday Idioms*, and *Literal Controls*).
    - Research positioning alongside **BharatBBQ (2025)**, **AI4Bharat Indic-Bias (2025)**, **MILU (NAACL 2025)**, **Indic-QA Benchmark (NAACL 2025)**, and **mmBERT (Sept 2025)**.
 
 8. **Tab 8 — Formal Math, Transparency & 1-Click Export**
