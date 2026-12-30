@@ -24,6 +24,7 @@ Auditing culturally unique Indian kinship, philosophical, and idiomatic terms us
 
 ---
 
+- **60-Second Guided Research Tour:** Clean, dismissible top walkthrough bar (*Step 1: See a word break* → *Step 2: See why it breaks* → *Step 3: Bridge & repair it*) designed for busy faculty and admissions reviewers.
 - **Multilingual UI Toggle:** Switch key headings, Author's Note, tabs, and explanations cleanly between **English**, **ಕನ್ನಡ (Kannada)**, **हिन्दी (Hindi)**, and **தமிழ் (Tamil)** via [`ui_translations.py`](ui_translations.py).
 - **Low-Bandwidth / Rural Connection Mode:** Replaces all 8 interactive Plotly charts with crisp lightweight HTML tables and compact inline SVGs ([`low_bandwidth_views.py`](low_bandwidth_views.py)) so students on slow village mobile data can still read the entire research.
 

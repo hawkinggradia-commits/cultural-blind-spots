@@ -141,6 +141,55 @@ STRINGS = {
         "hi": "सांस्कृतिक अंधबिंदु शोध प्रयोगशाला · <b>सोमेश संतोष हादिमनी</b> · खुले, मानव-केंद्रित बहुभाषी NLP मूल्यांकन के लिए निर्मित।",
         "ta": "கலாச்சார குருட்டுப் புள்ளிகள் ஆராய்ச்சி ஆய்வகம் · <b>சோமேஷ் சந்தோஷ் ஹாடிமனி</b> · மனித-மைய பன்மொழி NLP மதிப்பீட்டிற்காக உருவாக்கப்பட்டது.",
     },
+    # 60-Second Guided Tour Banner
+    "tour_prompt": {
+        "en": "New here? Take the 60-Second Research Tour",
+        "kn": "ಹೊಸಬರೇ? 60-ಸೆಕೆಂಡ್ ಸಂಶೋಧನಾ ಮಾರ್ಗದರ್ಶಿ",
+        "hi": "नए हैं? 60-सेकंड शोध यात्रा देखें",
+        "ta": "புதியவரா? 60-வினாடி ஆராய்ச்சிச் சுற்றுலா",
+    },
+    "tour_btn_1": {
+        "en": "1 · See a word break",
+        "kn": "1 · ಪದ ಮುರಿಯುವುದನ್ನು ನೋಡಿ",
+        "hi": "1 · शब्द कैसे टूटता है",
+        "ta": "1 · சொல் சிதைவதைக் காண்க",
+    },
+    "tour_btn_2": {
+        "en": "2 · See why it breaks",
+        "kn": "2 · ಏಕೆ ಮುರಿಯುತ್ತದೆ",
+        "hi": "2 · क्यों टूटता है",
+        "ta": "2 · ஏன் சிதைகிறது",
+    },
+    "tour_btn_3": {
+        "en": "3 · Bridge & repair it",
+        "kn": "3 · ಸೇತುವೆ ಮತ್ತು ದುರಸ್ತಿ",
+        "hi": "3 · सेतु और सुधार",
+        "ta": "3 · பாலம் & மீட்பு",
+    },
+    "tour_note_1": {
+        "en": "<b>Step 1 of 3 (0–20s):</b> Watch Kannada <i>Abhimana</i> (quiet protective affection) spiral across 5 translation hops into “egoistical superiority” under English-centric <code>all-MiniLM-L6-v2</code> (baseline drift: 0.8379).",
+        "kn": "<b>ಹಂತ 1 / 3:</b> ಕನ್ನಡದ <i>ಅಭಿಮಾನ</i> (ಮೌನ ರಕ್ಷಣಾತ್ಮಕ ಪ್ರೀತಿ) 5 ಅನುವಾದ ಹಂತಗಳಲ್ಲಿ <code>all-MiniLM-L6-v2</code> ಅಡಿಯಲ್ಲಿ ಹೇಗೆ ‘ಅಹಂಕಾರ’ವಾಗಿ ಬದಲಾಗುತ್ತದೆ ಎಂಬುದನ್ನು ನೋಡಿ.",
+        "hi": "<b>चरण 1 / 3:</b> देखें कि कन्नड़ <i>अभिमान</i> (शांत रक्षक स्नेह) 5 अनुवाद चरणों में <code>all-MiniLM-L6-v2</code> के अंतर्गत कैसे ‘अहंकार’ में बदल जाता है।",
+        "ta": "<b>படி 1 / 3:</b> கன்னட <i>அபிமானம்</i> (அமைதியான பாதுகாக்கும் அன்பு) 5 மொழிபெயர்ப்பு நிலைகளில் எவ்வாறு ‘அகந்தை’ எனச் சிதைகிறது என்பதைப் பாருங்கள்.",
+    },
+    "tour_note_2": {
+        "en": "<b>Step 2 of 3 (20–40s):</b> English-centric WordPiece assigns 1 clean token to English while shattering Kannada <code>ಅಭಿಮಾನ</code> into multiple fragments (<b>5.38× Tokenization Tax</b>) before attention layers even run.",
+        "kn": "<b>ಹಂತ 2 / 3:</b> ಇಂಗ್ಲಿಷ್‌ಗೆ 1 ಟೋಕನ್ ನೀಡುವ WordPiece, ಕನ್ನಡದ <code>ಅಭಿಮಾನ</code> ಪದವನ್ನು ಹಲವು ತುಂಡುಗಳಾಗಿ (<b>5.38× ಟೋಕನ್ ತೆರಿಗೆ</b>) ಒಡೆಯುತ್ತದೆ.",
+        "hi": "<b>चरण 2 / 3:</b> WordPiece अंग्रेज़ी को 1 साफ़ टोकन देता है जबकि कन्नड़ <code>ಅಭಿಮಾನ</code> को अनेक टुकड़ों में (<b>5.38× टोकनाइज़ेशन कर</b>) तोड़ देता है।",
+        "ta": "<b>படி 2 / 3:</b> WordPiece ஆங்கிலத்திற்கு 1 முழு டோக்கனைத் தரும்போது, கன்னட <code>ಅಭಿಮಾನ</code> சொல்லைப் பல துண்டுகளாக (<b>5.38× டோக்கன் வரி</b>) உடைக்கிறது.",
+    },
+    "tour_note_3": {
+        "en": "<b>Step 3 of 3 (40–60s):</b> Untranslatable words aren’t isolated — <i>Ooru</i> resonates with Japanese <i>Furusato</i>, Welsh <i>Hiraeth</i>, and German <i>Heimat</i>. <b>Cultural Context Anchor Repair is now ON</b> for <i>Abhimana</i> in Tab 1.",
+        "kn": "<b>ಹಂತ 3 / 3:</b> <i>ಊರು</i> ಪದವು ಜಪಾನಿನ <i>Furusato</i>, ವೆಲ್ಷ್ <i>Hiraeth</i> ಮತ್ತು ಜರ್ಮನ್ <i>Heimat</i> ಜೊತೆ ಆಳವಾದ ಸಂಬಂಧ ಹೊಂದಿದೆ. ಟ್ಯಾಬ್ 1 ರಲ್ಲಿ <b>ಸಾಂಸ್ಕೃತಿಕ ಆ್ಯಂಕರ್ ದುರಸ್ತಿ ಸಕ್ರಿಯವಾಗಿದೆ</b>.",
+        "hi": "<b>चरण 3 / 3:</b> <i>ऊरु</i> जापानी <i>Furusato</i>, वेल्श <i>Hiraeth</i> और जर्मन <i>Heimat</i> से जुड़ता है। टैब 1 में <b>सांस्कृतिक एंकर सुधार सक्रिय</b> कर दिया गया है।",
+        "ta": "<b>படி 3 / 3:</b> <i>ஊரு</i> சொல் ஜப்பானிய <i>Furusato</i>, வெல்ஷ் <i>Hiraeth</i>, ஜெர்மன் <i>Heimat</i> உடன் இணைகிறது. தாவல் 1-இல் <b>கலாச்சார நங்கூர மீட்பு இயக்கப்பட்டுள்ளது</b>.",
+    },
+    "tour_view_repaired": {
+        "en": "View Repaired Abhimana in Tab 1 →",
+        "kn": "ಟ್ಯಾಬ್ 1 ರಲ್ಲಿ ದುರಸ್ತಿಯಾದ ಅಭಿಮಾನ ನೋಡಿ →",
+        "hi": "टैब 1 में सुधरा हुआ अभिमान देखें →",
+        "ta": "தாவல் 1-இல் மீட்டெடுக்கப்பட்ட அபிமானத்தைக் காண்க →",
+    },
 }
 
 

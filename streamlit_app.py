@@ -829,6 +829,31 @@ html, body, [class*="css"] {
 }
 .lite-table tr:last-child td { border-bottom: none; }
 
+/* Subtle Editorial 60-Second Guided Tour Banner */
+.tour-label {
+    font-family: 'Newsreader', Georgia, serif;
+    font-size: 0.96rem;
+    font-weight: 600;
+    color: var(--ink);
+    padding-top: 0.35rem;
+    white-space: nowrap;
+}
+.tour-step-callout {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--preserve);
+    border-radius: 0 8px 8px 0;
+    padding: 0.55rem 0.95rem;
+    font-size: 0.84rem;
+    line-height: 1.48;
+    color: var(--ink-soft);
+    margin: 0.15rem 0 0.75rem 0;
+}
+.tour-step-callout.drift-step {
+    border-left-color: var(--drift);
+    background: var(--drift-soft);
+}
+
 .footer-editorial {
     text-align: center;
     font-size: 0.78rem;
@@ -1583,6 +1608,24 @@ def main() -> None:
         st.session_state["ui_lang"] = "en"
     if "low_bandwidth_mode" not in st.session_state:
         st.session_state["low_bandwidth_mode"] = False
+    if "tour_dismissed" not in st.session_state:
+        st.session_state["tour_dismissed"] = False
+    if "tour_step" not in st.session_state:
+        st.session_state["tour_step"] = 0
+    if "_tab_idx" not in st.session_state:
+        st.session_state["_tab_idx"] = 0
+    if "t1_concept_select" not in st.session_state:
+        st.session_state["t1_concept_select"] = "kn_abhimana"
+    if "t1_model_select" not in st.session_state:
+        st.session_state["t1_model_select"] = "all-MiniLM-L6-v2"
+    if "t1_anchor_toggle" not in st.session_state:
+        st.session_state["t1_anchor_toggle"] = False
+    if "xray_preset_select" not in st.session_state:
+        st.session_state["xray_preset_select"] = "kn_abhimana"
+    if "bridge_select" not in st.session_state:
+        st.session_state["bridge_select"] = "kn_ooru"
+    if "bridge_view_radio" not in st.session_state:
+        st.session_state["bridge_view_radio"] = "Focused Radial Empathy Network"
 
     # ── Top Accessibility & Rural Connectivity Bar ───────────────────────────
     ab_left, ab_right = st.columns([2.25, 1.15])
@@ -1607,6 +1650,90 @@ def main() -> None:
             unsafe_allow_html=True,
         )
 
+    # Keep active tab label synchronized cleanly across language switches & tour clicks
+    tab_labels = [t(f"tab_{i}", lang) for i in range(1, 9)]
+    tabs_sig = inspect.signature(st.tabs).parameters
+    supports_tab_key = "key" in tabs_sig and "on_change" in tabs_sig
+    if supports_tab_key:
+        cur_tab = st.session_state.get("main_tabs")
+        if cur_tab in tab_labels:
+            st.session_state["_tab_idx"] = tab_labels.index(cur_tab)
+        else:
+            st.session_state["main_tabs"] = tab_labels[st.session_state["_tab_idx"]]
+
+    # ── Dismissible 60-Second Guided Research Tour Banner ────────────────────
+    if not st.session_state["tour_dismissed"]:
+        tc_lbl, tc_1, tc_2, tc_3, tc_x = st.columns([1.85, 1.05, 1.05, 1.05, 0.30])
+        with tc_lbl:
+            st.markdown(f'<div class="tour-label">{t("tour_prompt", lang)}</div>', unsafe_allow_html=True)
+        with tc_1:
+            if st.button(
+                t("tour_btn_1", lang),
+                key="tour_step1_btn",
+                type="primary" if st.session_state["tour_step"] == 1 else "secondary",
+                **_fw(st.button),
+            ):
+                st.session_state["t1_concept_select"] = "kn_abhimana"
+                st.session_state["t1_model_select"] = "all-MiniLM-L6-v2"
+                st.session_state["t1_anchor_toggle"] = False
+                st.session_state["_tab_idx"] = 0
+                if supports_tab_key:
+                    st.session_state["main_tabs"] = tab_labels[0]
+                st.session_state["tour_step"] = 1
+                st.rerun()
+        with tc_2:
+            if st.button(
+                t("tour_btn_2", lang),
+                key="tour_step2_btn",
+                type="primary" if st.session_state["tour_step"] == 2 else "secondary",
+                **_fw(st.button),
+            ):
+                st.session_state["xray_preset_select"] = "kn_abhimana"
+                st.session_state["_tab_idx"] = 1
+                if supports_tab_key:
+                    st.session_state["main_tabs"] = tab_labels[1]
+                st.session_state["tour_step"] = 2
+                st.rerun()
+        with tc_3:
+            if st.button(
+                t("tour_btn_3", lang),
+                key="tour_step3_btn",
+                type="primary" if st.session_state["tour_step"] == 3 else "secondary",
+                **_fw(st.button),
+            ):
+                st.session_state["bridge_select"] = "kn_ooru"
+                st.session_state["bridge_view_radio"] = "Focused Radial Empathy Network"
+                st.session_state["t1_concept_select"] = "kn_abhimana"
+                st.session_state["t1_anchor_toggle"] = True
+                st.session_state["_tab_idx"] = 2
+                if supports_tab_key:
+                    st.session_state["main_tabs"] = tab_labels[2]
+                st.session_state["tour_step"] = 3
+                st.rerun()
+        with tc_x:
+            if st.button("✕", key="tour_dismiss_btn", help="Dismiss guided tour", **_fw(st.button)):
+                st.session_state["tour_dismissed"] = True
+                st.session_state["tour_step"] = 0
+                st.rerun()
+
+        step_num = st.session_state["tour_step"]
+        if step_num in (1, 2, 3):
+            step_cls = "drift-step" if step_num in (1, 2) else ""
+            if step_num == 3:
+                sc_txt, sc_btn = st.columns([3.2, 1.3])
+                with sc_txt:
+                    st.markdown(f'<div class="tour-step-callout {step_cls}">{t("tour_note_3", lang)}</div>', unsafe_allow_html=True)
+                with sc_btn:
+                    if st.button(t("tour_view_repaired", lang), key="tour_jump_repaired_btn", **_fw(st.button)):
+                        st.session_state["t1_concept_select"] = "kn_abhimana"
+                        st.session_state["t1_anchor_toggle"] = True
+                        st.session_state["_tab_idx"] = 0
+                        if supports_tab_key:
+                            st.session_state["main_tabs"] = tab_labels[0]
+                        st.rerun()
+            else:
+                st.markdown(f'<div class="tour-step-callout {step_cls}">{t(f"tour_note_{step_num}", lang)}</div>', unsafe_allow_html=True)
+
     # ── Editorial Masthead & Author's Note (Immediate Load, No Blank State) ──
     st.markdown(
         f"""
@@ -1628,16 +1755,14 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab_kit, tab3, tab4 = st.tabs([
-        t("tab_1", lang),
-        t("tab_2", lang),
-        t("tab_3", lang),
-        t("tab_4", lang),
-        t("tab_5", lang),
-        t("tab_6", lang),
-        t("tab_7", lang),
-        t("tab_8", lang),
-    ])
+    if supports_tab_key:
+        tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab_kit, tab3, tab4 = st.tabs(
+            tab_labels,
+            key="main_tabs",
+            on_change="rerun",
+        )
+    else:
+        tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab_kit, tab3, tab4 = st.tabs(tab_labels)
 
     # ═════════════════════════════════════════════════════════════════════════
     # TAB 1 — MULTI-HOP "SEMANTIC TELEPHONE" SIMULATOR & TRIANGLE LAB
@@ -1650,20 +1775,20 @@ def main() -> None:
                 "Cultural Concept (9 Indian Languages)",
                 options=list(concept_map.keys()),
                 format_func=lambda cid: f"{concept_map[cid]['language']} · {concept_map[cid]['romanized']} ({concept_map[cid]['native']}) — {concept_map[cid]['category']}",
-                index=0,
+                key="t1_concept_select",
             )
         with c_col2:
             sel_model = st.selectbox(
                 "Embedding Encoder Architecture",
                 options=model_keys,
                 format_func=lambda k: f"{models_meta[k]['short_label']} ({models_meta[k]['family']})",
-                index=0,
+                key="t1_model_select",
             )
         with c_col3:
             st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
             inject_anchor = st.toggle(
                 "Inject Cultural Context Anchor",
-                value=False,
+                key="t1_anchor_toggle",
                 help="Prepends a 1-sentence socio-cultural gloss across all 5 translation hops to snap the drifting vector back toward its authentic meaning.",
             )
 
@@ -1806,7 +1931,6 @@ def main() -> None:
             "Load a Benchmark Concept into X-Ray",
             options=list(concept_map.keys()),
             format_func=lambda cid: f"{concept_map[cid]['language']} · {concept_map[cid]['romanized']} ({concept_map[cid]['native']})",
-            index=0,
             key="xray_preset_select",
         )
         xc = concept_map[xray_cid]
@@ -1930,7 +2054,6 @@ def main() -> None:
                         f"({bridge_map[bid]['native_script']})  ↔  "
                         + " · ".join(s["term"] for s in bridge_map[bid]["soul_siblings"])
                     ),
-                    index=0,
                     key="bridge_select",
                 )
             with bc2:
