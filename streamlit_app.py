@@ -32,6 +32,17 @@ from indic_lab_engine import (
     load_cultural_bridges,
     load_high_stakes_harms,
 )
+from low_bandwidth_views import (
+    lite_bridge_html,
+    lite_harm_html,
+    lite_heatmap_html,
+    lite_pca_html,
+    lite_radar_html,
+    lite_retention_html,
+    lite_telephone_html,
+    lite_triangle_svg,
+)
+from ui_translations import UI_LANGUAGES, t
 
 st.set_page_config(
     page_title="Cultural Blind Spots · Cross-Lingual Semantic Drift Lab",
@@ -765,6 +776,58 @@ html, body, [class*="css"] {
     padding: 0.25rem 0.72rem;
     white-space: nowrap;
 }
+
+/* Rural Low-Bandwidth Tables & Quiet Note */
+.rural-bw-note {
+    background: var(--preserve-soft);
+    border: 1px solid var(--preserve-border);
+    border-left: 3px solid var(--preserve);
+    border-radius: 0 8px 8px 0;
+    padding: 0.55rem 0.95rem;
+    font-size: 0.82rem;
+    color: #134E4A;
+    margin: 0.2rem 0 0.85rem 0;
+}
+.lite-wrap {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    overflow-x: auto;
+    margin: 0.35rem 0 0.85rem 0;
+}
+.lite-cap {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.69rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--ink-muted);
+    margin-bottom: 0.45rem;
+}
+.lite-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+    color: var(--ink);
+}
+.lite-table th {
+    text-align: left;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+    border-bottom: 1.5px solid var(--border-strong);
+    padding: 0.42rem 0.52rem;
+}
+.lite-table td {
+    border-bottom: 1px solid var(--border);
+    padding: 0.45rem 0.52rem;
+    vertical-align: top;
+    line-height: 1.38;
+}
+.lite-table tr:last-child td { border-bottom: none; }
 
 .footer-editorial {
     text-align: center;
@@ -1516,27 +1579,49 @@ def main() -> None:
     model_keys = list(models_meta.keys())
     summary = data["summary_metrics"]
 
+    if "ui_lang" not in st.session_state:
+        st.session_state["ui_lang"] = "en"
+    if "low_bandwidth_mode" not in st.session_state:
+        st.session_state["low_bandwidth_mode"] = False
+
+    # ── Top Accessibility & Rural Connectivity Bar ───────────────────────────
+    ab_left, ab_right = st.columns([2.25, 1.15])
+    with ab_left:
+        lang = st.radio(
+            t("lang_label", st.session_state["ui_lang"]),
+            options=list(UI_LANGUAGES.keys()),
+            format_func=lambda k: UI_LANGUAGES[k],
+            horizontal=True,
+            key="ui_lang",
+        )
+    with ab_right:
+        st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
+        low_bw = st.toggle(
+            t("low_bw_toggle", lang),
+            key="low_bandwidth_mode",
+        )
+
+    if low_bw:
+        st.markdown(
+            f'<div class="rural-bw-note">{t("low_bw_note", lang)}</div>',
+            unsafe_allow_html=True,
+        )
+
     # ── Editorial Masthead & Author's Note (Immediate Load, No Blank State) ──
     st.markdown(
         f"""
 <div class="masthead">
   <div class="meta-ribbon">
-    <span>Cultural Blind Spots · Interactive NLP Monograph</span>
-    <span class="status-dot">● Public Precomputed Lab · Zero API Key Required · &lt;2s Boot</span>
+    <span>{t("ribbon_title", lang)}</span>
+    <span class="status-dot">{t("ribbon_status", lang)}</span>
   </div>
-  <h1>When Language Loses Its Home</h1>
+  <h1>{t("hero_title", lang)}</h1>
   <p class="masthead-deck">
-    An interactive audit of cross-lingual semantic drift, multi-hop translation decay,
-    and tokenization bias across <b>9 Indian languages</b> — built to show what English-centric
-    embeddings erase, and how a single sentence of cultural context can bring it back.
+    {t("hero_deck", lang)}
   </p>
   <div class="author-note">
-    <strong>Author’s Note:</strong> When a model reduces Kannada <i>abhimana</i> (quiet protective affection)
-    to “pride,” or Tamil <i>paavam</i> (tender empathy) to “sin,” it does more than misclassify a token.
-    It flattens the kinship, ethics, and humor through which hundreds of millions of people understand love
-    and duty. This lab preserves our baseline finding of <b>{summary['baseline_mean_drift']:.4f} mean distortion</b>
-    under <code>all-MiniLM-L6-v2</code> and demonstrates a lightweight, human-centered mitigation.
-    <div class="author-sig">— Somesh Santosh Hadimani · Independent Undergraduate NLP Research · Karnataka, India</div>
+    <strong>{t("author_note_label", lang)}</strong> {t("author_note_body", lang, drift=summary['baseline_mean_drift'])}
+    <div class="author-sig">{t("author_sig", lang)}</div>
   </div>
 </div>
 """,
@@ -1544,14 +1629,14 @@ def main() -> None:
     )
 
     tab1, tab2, tab_bridges, tab_harms, tab_preserve, tab_kit, tab3, tab4 = st.tabs([
-        "1 · Telephone Lab",
-        "2 · Token X-Ray",
-        "3 · Cultural Bridges",
-        "4 · Harm Auditor",
-        "5 · Preserve a Word",
-        "6 · Fix Your AI (Kit)",
-        "7 · Drift Atlas",
-        "8 · Math & Export",
+        t("tab_1", lang),
+        t("tab_2", lang),
+        t("tab_3", lang),
+        t("tab_4", lang),
+        t("tab_5", lang),
+        t("tab_6", lang),
+        t("tab_7", lang),
+        t("tab_8", lang),
     ])
 
     # ═════════════════════════════════════════════════════════════════════════
@@ -1593,22 +1678,22 @@ def main() -> None:
             f"""
 <div class="kpi-grid-4">
   <div class="kpi-box drift">
-    <div class="kpi-eyebrow">Baseline Mean Drift</div>
+    <div class="kpi-eyebrow">{t("kpi_baseline", lang)}</div>
     <div class="kpi-num drift-txt">{summary['baseline_mean_drift']:.4f}</div>
     <div class="kpi-sub">Active concept ({html.escape(models_meta[sel_model]['short_label'])}): <b>{m_data['triangle_drift']:.3f}</b></div>
   </div>
   <div class="kpi-box amber">
-    <div class="kpi-eyebrow">Angular Meaning Shift (θ)</div>
+    <div class="kpi-eyebrow">{t("kpi_angle", lang)}</div>
     <div class="kpi-num">{m_data['angular_shift_deg']:.1f}°</div>
     <div class="kpi-sub">arccos(sim<sub>orig,en</sub>) · 90° = orthogonal</div>
   </div>
   <div class="kpi-box">
-    <div class="kpi-eyebrow">Mean Tokenization Tax</div>
+    <div class="kpi-eyebrow">{t("kpi_tax", lang)}</div>
     <div class="kpi-num">{summary['mean_tokenization_tax']:.2f}×</div>
     <div class="kpi-sub">Active {html.escape(concept['language'])} ratio: <b>{m_data['fertility_ratio']:.2f}×</b> vs. EN</div>
   </div>
   <div class="kpi-box preserve">
-    <div class="kpi-eyebrow">Anchor Repair Gain</div>
+    <div class="kpi-eyebrow">{t("kpi_repair", lang)}</div>
     <div class="kpi-num preserve-txt">+{m_data['anchor_repair_gain_pct']:.1f}%</div>
     <div class="kpi-sub">Drift cut at Hop 5 with 1-sentence gloss</div>
   </div>
@@ -1643,20 +1728,28 @@ def main() -> None:
         # Animator + Decay Curve & 3-Vertex Triangle
         col_anim, col_side = st.columns([1.42, 1.0])
         with col_anim:
-            st.markdown('<div class="sec-h">5-Hop “Semantic Telephone” Decay Animator</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="sec-h">{t("t1_anim_h", lang)}</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="sec-sub">Press <b>▶ Play Hops 0→5</b> or drag the slider to watch meaning spiral across '
-                '<i>Native → English → Native</i> round-trips.</div>',
+                f'<div class="sec-sub">{t("t1_anim_sub", lang)}</div>',
                 unsafe_allow_html=True,
             )
-            tel_fig = _build_telephone_animator(hops_un, hops_an, inject_anchor, f"{concept['romanized']} ({concept['language']})")
-            st.plotly_chart(tel_fig, **_fw(st.plotly_chart), config={"displayModeBar": False})
+            if low_bw:
+                st.markdown(lite_telephone_html(hops_un, hops_an, inject_anchor), unsafe_allow_html=True)
+            else:
+                tel_fig = _build_telephone_animator(hops_un, hops_an, inject_anchor, f"{concept['romanized']} ({concept['language']})")
+                st.plotly_chart(tel_fig, **_fw(st.plotly_chart), config={"displayModeBar": False})
 
         with col_side:
-            st.markdown('<div class="sec-h">Entropy Retention Curve</div>', unsafe_allow_html=True)
-            st.plotly_chart(_build_entropy_decay_figure(hops_un, hops_an, inject_anchor), **_fw(st.plotly_chart), config={"displayModeBar": False})
-            st.markdown('<div class="sec-h" style="margin-top:0.2rem;">3-Vertex Semantic Triangle</div>', unsafe_allow_html=True)
-            st.plotly_chart(_build_triangle_figure(concept, m_data), **_fw(st.plotly_chart), config={"displayModeBar": False})
+            st.markdown(f'<div class="sec-h">{t("t1_ent_h", lang)}</div>', unsafe_allow_html=True)
+            if low_bw:
+                st.markdown(lite_retention_html(hops_un, hops_an), unsafe_allow_html=True)
+            else:
+                st.plotly_chart(_build_entropy_decay_figure(hops_un, hops_an, inject_anchor), **_fw(st.plotly_chart), config={"displayModeBar": False})
+            st.markdown(f'<div class="sec-h" style="margin-top:0.2rem;">{t("t1_tri_h", lang)}</div>', unsafe_allow_html=True)
+            if low_bw:
+                st.markdown(lite_triangle_svg(concept, m_data), unsafe_allow_html=True)
+            else:
+                st.plotly_chart(_build_triangle_figure(concept, m_data), **_fw(st.plotly_chart), config={"displayModeBar": False})
 
         # Hop-by-Hop Live Translated Text Strip
         hop_cards_html = []
@@ -1672,13 +1765,16 @@ def main() -> None:
         st.markdown(f'<div class="hop-strip">{"".join(hop_cards_html)}</div>', unsafe_allow_html=True)
 
         # 5-Axis Cultural Fidelity Radar & Preservation Grades
-        st.markdown('<div class="sec-h">5-Axis Cultural Fidelity Radar & Preservation Grades</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t1_radar_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
             '<div class="sec-sub">Side-by-side audit of <b>all-MiniLM-L6-v2</b>, <b>paraphrase-multilingual-MiniLM-L12-v2</b>, '
             'and <b>IndicBERTv2 / LaBSE</b> across five human-centered dimensions.</div>',
             unsafe_allow_html=True,
         )
-        st.plotly_chart(_build_radar_figure(concept, models_meta), **_fw(st.plotly_chart), config={"displayModeBar": False})
+        if low_bw:
+            st.markdown(lite_radar_html(concept, models_meta), unsafe_allow_html=True)
+        else:
+            st.plotly_chart(_build_radar_figure(concept, models_meta), **_fw(st.plotly_chart), config={"displayModeBar": False})
 
         grade_cards = []
         for mk, mm in models_meta.items():
@@ -1697,7 +1793,7 @@ def main() -> None:
     # TAB 2 — LIVE "TOKENIZATION TAX" X-RAY
     # ═════════════════════════════════════════════════════════════════════════
     with tab2:
-        st.markdown('<div class="sec-h">Subword “Tokenization Tax” X-Ray</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t2_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
             '<div class="sec-sub">English-centric WordPiece vocabularies assign single whole-word tokens to English, '
             'while shattering Indic <i>aksharas</i> and vowel <i>matras</i> into costly continuation fragments — '
@@ -1747,7 +1843,7 @@ def main() -> None:
         )
 
         # Live Custom Sentence Analyzer (Offline, <20ms)
-        st.markdown('<div class="sec-h" style="margin-top:1.1rem;">Live Custom Sentence Analyzer (Offline · Zero API Key)</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h" style="margin-top:1.1rem;">{t("t2_live_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
             '<div class="sec-sub">Type <b>any</b> English and Indian-language sentence below (Kannada, Hindi, Tamil, Telugu, '
             'Marathi, Bengali, Malayalam, Gujarati, or Punjabi) for an instant subword fertility and drift-risk diagnostic.</div>',
@@ -1818,14 +1914,9 @@ def main() -> None:
 
         if bridges:
             bridge_map = {b["id"]: b for b in bridges}
-            st.markdown('<div class="sec-h">The Universal Cultural Bridge</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="sec-h">{t("t3_h", lang)}</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="bridge-lead">'
-                'When an Indian word fails to translate cleanly into English, it is rarely because the feeling is foreign to humanity. '
-                'More often, English simply lacks a vessel for it — while cultures from <b>Japan, Wales, Germany, Portugal, Greece, '
-                'Korea, Sweden, Spain, Finland, and South Africa</b> hold an exact emotional twin. '
-                'Here we map where English flattens meaning, and where sister cultures recognize it instinctively.'
-                '</div>',
+                f'<div class="bridge-lead">{t("t3_lead", lang)}</div>',
                 unsafe_allow_html=True,
             )
 
@@ -1851,8 +1942,11 @@ def main() -> None:
                 )
 
             ab = bridge_map[sel_bridge_id]
-            radial_fig = _build_cultural_bridge_radial_fig(bridges, ab, bridge_view)
-            st.plotly_chart(radial_fig, **_fw(st.plotly_chart), config={"displayModeBar": False})
+            if low_bw:
+                st.markdown(lite_bridge_html(bridges, ab, bridge_view), unsafe_allow_html=True)
+            else:
+                radial_fig = _build_cultural_bridge_radial_fig(bridges, ab, bridge_view)
+                st.plotly_chart(radial_fig, **_fw(st.plotly_chart), config={"displayModeBar": False})
 
             # Side-by-side human contrast: English flattening vs Sister-culture empathy
             sib_cards_html = []
@@ -1936,14 +2030,9 @@ def main() -> None:
             domains, all_cases = [], []
 
         if domains and all_cases:
-            st.markdown('<div class="sec-h">High-Stakes Translation Harm Auditor</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="sec-h">{t("t4_h", lang)}</div>', unsafe_allow_html=True)
             st.markdown(
-                '<div class="bridge-lead" style="border-left-color:#C2410C;">'
-                'Semantic drift is not an abstract benchmark curiosity. When naive English-centric AI translates '
-                'a villager’s medical idiom, a farmer’s land record, or a student’s mother-tongue metaphor, '
-                '<b>vulnerable non-English speakers pay the real-world price</b>. Use the domain toggles below '
-                'to inspect authentic failure modes and copy free, culturally-safe prompts for clinics, NGOs, and classrooms.'
-                '</div>',
+                f'<div class="bridge-lead" style="border-left-color:#C2410C;">{t("t4_lead", lang)}</div>',
                 unsafe_allow_html=True,
             )
 
@@ -2032,7 +2121,10 @@ def main() -> None:
 
             # Risk Reduction Chart for active domain
             st.markdown(f'<div class="sec-h">Risk Reduction Across {html.escape(active_domain["name"])} Cases</div>', unsafe_allow_html=True)
-            st.plotly_chart(_build_harm_reduction_fig(domain_cases, active_domain["name"]), **_fw(st.plotly_chart), config={"displayModeBar": False})
+            if low_bw:
+                st.markdown(lite_harm_html(domain_cases, active_domain["name"]), unsafe_allow_html=True)
+            else:
+                st.plotly_chart(_build_harm_reduction_fig(domain_cases, active_domain["name"]), **_fw(st.plotly_chart), config={"displayModeBar": False})
 
             # Downloadable Practitioner Safeguard Pack
             h_csv, h_md = build_harms_export_payloads()
@@ -2058,14 +2150,9 @@ def main() -> None:
     # TAB 5 — PRESERVE A WORD FROM YOUR CULTURE (OPEN COMMUNITY ARCHIVE)
     # ═════════════════════════════════════════════════════════════════════════
     with tab_preserve:
-        st.markdown('<div class="sec-h">Preserve a Word From Your Culture</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t5_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
-            '<div class="bridge-lead">'
-            'Every family carries at least one word that refuses to fit inside an English dictionary. '
-            'Whether you are a student, professor, admissions reader, or grandparent anywhere in the world — '
-            'type a word from your home below to preview its <b>Tokenization Tax</b>, generate a keepsake '
-            '<b>Cultural Preservation Card</b>, and contribute it to the open archive via GitHub (free, zero account database needed).'
-            '</div>',
+            f'<div class="bridge-lead">{t("t5_lead", lang)}</div>',
             unsafe_allow_html=True,
         )
 
@@ -2251,18 +2338,16 @@ def main() -> None:
     # TAB 6 — FIX YOUR OWN AI (FREE CULTURAL GUARDRAIL KIT FOR AI BUILDERS)
     # ═════════════════════════════════════════════════════════════════════════
     with tab_kit:
-        st.markdown('<div class="sec-h">Fix Your Own AI — Free Open-Source Cultural Guardrail Kit</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t6_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
-            """
+            f"""
 <div class="public-good-banner">
   <div>
     <div style="font-family:'Newsreader',Georgia,serif;font-size:1.22rem;font-weight:700;color:#18181B;">
       Public-Good Cultural Guardrail Infrastructure
     </div>
     <div style="font-size:0.88rem;color:#44403C;margin-top:0.2rem;">
-      <b>Free forever for educators, rural clinics, and open-source builders.</b>
-      Pick your target Indian languages and domain to generate a zero-dependency System Prompt,
-      Python <code>cultural_anchor()</code> helper, and RAG/evaluation JSON glossary.
+      {t("t6_mit_sub", lang)}
     </div>
   </div>
   <span class="mit-pill">MIT Open-Source · Public Good · $0 Forever</span>
@@ -2386,7 +2471,7 @@ def main() -> None:
             key="atlas_model_select",
         )
 
-        st.markdown('<div class="sec-h">2D PCA Vector Space Map — 9 Indian Languages vs. English Anchors</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t7_pca_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
             '<div class="sec-sub">Projects all 22 cultural concepts, 9 literal controls, and 4 English category centroids '
             'from 32-D unit space using <code>scikit-learn</code> PCA. Notice how <i>Literal Controls</i> stay close to their '
@@ -2394,18 +2479,24 @@ def main() -> None:
             unsafe_allow_html=True,
         )
         atlas_pca = compute_atlas_pca(atlas_model)
-        st.plotly_chart(_build_atlas_pca_fig(atlas_pca, atlas_model), **_fw(st.plotly_chart), config={"displayModeBar": False})
+        if low_bw:
+            st.markdown(lite_pca_html(atlas_pca), unsafe_allow_html=True)
+        else:
+            st.plotly_chart(_build_atlas_pca_fig(atlas_pca, atlas_model), **_fw(st.plotly_chart), config={"displayModeBar": False})
 
-        st.markdown('<div class="sec-h">9-Language × Category Drift Heatmap</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t7_heat_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
             '<div class="sec-sub">Compare mean Three-Way Triangle Drift across <b>Kinship & Honorifics</b>, '
             '<b>Philosophy</b>, <b>Everyday Idioms</b>, and <b>Literal Controls</b>.</div>',
             unsafe_allow_html=True,
         )
         heat_df = compute_language_category_heatmap(atlas_model)
-        st.plotly_chart(_build_lang_cat_heatmap(heat_df), **_fw(st.plotly_chart), config={"displayModeBar": False})
+        if low_bw:
+            st.markdown(lite_heatmap_html(heat_df), unsafe_allow_html=True)
+        else:
+            st.plotly_chart(_build_lang_cat_heatmap(heat_df), **_fw(st.plotly_chart), config={"displayModeBar": False})
 
-        st.markdown('<div class="sec-h">2025–2026 Research Context & Positioning</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t7_lit_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
             '<div class="sec-sub">Situating this undergraduate audit alongside recent peer-reviewed Indian NLP and '
             'massively multilingual encoder research.</div>',
@@ -2448,7 +2539,7 @@ def main() -> None:
     # TAB 4 — FORMAL MATH, TRANSPARENCY & 1-CLICK EXPORT
     # ═════════════════════════════════════════════════════════════════════════
     with tab4:
-        st.markdown('<div class="sec-h">Formal Mathematical Definitions</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t8_math_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
             '<div class="sec-sub">Every score rendered in this lab follows the exact equations below.</div>',
             unsafe_allow_html=True,
@@ -2470,7 +2561,7 @@ def main() -> None:
             st.markdown("**6. Cultural Anchor Repair Gain**")
             st.latex(r"G_{\mathrm{anchor}} = \frac{D_{5,\mathrm{unanchored}} - D_{5,\mathrm{anchored}}}{D_{5,\mathrm{unanchored}}} \times 100\%")
 
-        st.markdown('<div class="sec-h" style="margin-top:0.9rem;">Methodology & Reproducibility Note</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h" style="margin-top:0.9rem;">{t("t8_meth_h", lang)}</div>', unsafe_allow_html=True)
         st.markdown(
             """
 <div class="paper-note">
@@ -2488,7 +2579,7 @@ def main() -> None:
             unsafe_allow_html=True,
         )
 
-        st.markdown('<div class="sec-h">1-Click Audit Report Export</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="sec-h">{t("t8_exp_h", lang)}</div>', unsafe_allow_html=True)
         exp_model = st.selectbox(
             "Choose Model Dataset to Export",
             options=model_keys,
@@ -2535,12 +2626,11 @@ def main() -> None:
         )
 
     st.markdown(
-        """
+        f"""
 <div class="footer-editorial">
-  Cultural Blind Spots Research Lab · <b>Somesh Santosh Hadimani</b> ·
+  {t("footer_text", lang)} ·
   <a href="https://github.com/hawkinggradia-commits/cultural-blind-spots" target="_blank">GitHub Repository</a> ·
-  <a href="https://cultural-blind09-spots.streamlit.app" target="_blank">Live App</a> ·
-  Built for open, human-centered multilingual NLP evaluation.
+  <a href="https://cultural-blind09-spots.streamlit.app" target="_blank">Live App</a>
 </div>
 """,
         unsafe_allow_html=True,
