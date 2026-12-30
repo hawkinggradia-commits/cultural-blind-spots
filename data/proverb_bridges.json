@@ -1,0 +1,358 @@
+{
+  "schema_version": "1.0",
+  "title": "Cross-Continental Proverb-to-Proverb Matcher",
+  "author": "Somesh Santosh Hadimani",
+  "provenance": "10 traditional Indian proverbs (Kannada, Tamil, Hindi, Marathi, Bengali) paired with cultural-intent equivalents across Japanese, African, Latin American, and European traditions — contrasting literal AI metaphor mangling against shared human wisdom.",
+  "proverbs": [
+    {
+      "id": "prov_kn_1",
+      "language": "Kannada",
+      "native": "ಕೈ ಕೆಸರಾದರೆ ಬಾಯಿ ಮೊಸರು",
+      "romanized": "Kai kesarādare bāyi mosaru",
+      "theme": "Dignity of Labor",
+      "literal_ai_mangling": "If hand becomes mud, mouth becomes yogurt.",
+      "why_literal_fails": "Sounds bizarre or unhygienic when translated word-for-word, turning a beloved agrarian tribute to honest toil into nonsensical bodily imagery.",
+      "literal_drift": 0.892,
+      "intent_drift": 0.068,
+      "shared_wisdom": "Honest, patient labor under the sun is what fills the table with dignity and nourishment.",
+      "equivalents": [
+        {
+          "tradition": "African",
+          "culture": "Swahili (East Africa)",
+          "native": "Mchumia juani hulia kivulini",
+          "english": "One who earns in the sun eats in the shade.",
+          "match_score": 0.95
+        },
+        {
+          "tradition": "Japanese",
+          "culture": "Japanese",
+          "native": "蒔かぬ種は生えぬ",
+          "english": "The seed you do not sow will never sprout.",
+          "match_score": 0.90
+        },
+        {
+          "tradition": "Latin American",
+          "culture": "Mexican Spanish",
+          "native": "El que quiera azul celeste, que le cueste",
+          "english": "Whoever wants sky blue must pay its honest price.",
+          "match_score": 0.88
+        }
+      ]
+    },
+    {
+      "id": "prov_kn_2",
+      "language": "Kannada",
+      "native": "ಹನಿ ಹನಿಗೂಡಿದರೆ ಹಳ್ಳ, ತೆನೆ ತೆನೆಗೂಡಿದರೆ ಬಳ್ಳ",
+      "romanized": "Hani hanigūḍidare haḷḷa, tene tenegūḍidare baḷḷa",
+      "theme": "Small Steps & Compounding",
+      "literal_ai_mangling": "Drop joining drop makes ditch; ear joining ear makes basket.",
+      "why_literal_fails": "Mangles 'haḷḷa' (flowing stream) into 'ditch' and 'tene' (grain ear) into human 'ear', erasing poetic compounding imagery.",
+      "literal_drift": 0.874,
+      "intent_drift": 0.062,
+      "shared_wisdom": "Patient, tiny daily efforts quietly accumulate into streams, harvests, and enduring abundance.",
+      "equivalents": [
+        {
+          "tradition": "African",
+          "culture": "Swahili (East Africa)",
+          "native": "Haba na haba hujaza kibaba",
+          "english": "Little by little fills the measuring vessel.",
+          "match_score": 0.96
+        },
+        {
+          "tradition": "Japanese",
+          "culture": "Japanese",
+          "native": "塵も積もれば山となる",
+          "english": "Even dust, piled patiently, becomes a mountain.",
+          "match_score": 0.93
+        },
+        {
+          "tradition": "Latin American",
+          "culture": "Latin American Spanish",
+          "native": "Grano a grano llena la gallina el buche",
+          "english": "Grain by grain, the hen fills her crop.",
+          "match_score": 0.91
+        }
+      ]
+    },
+    {
+      "id": "prov_ta_1",
+      "language": "Tamil",
+      "native": "கூடி வாழ்ந்தால் கோடி நன்மை",
+      "romanized": "Kūṭi vāḻntāl kōṭi naṉmai",
+      "theme": "Collective Solidarity",
+      "literal_ai_mangling": "If joining and living, ten million goodness.",
+      "why_literal_fails": "Turns the poetic Tamil alliteration of 'kūṭi / kōṭi' (unity / ten million blessings) into clunky numerical business jargon.",
+      "literal_drift": 0.841,
+      "intent_drift": 0.059,
+      "shared_wisdom": "No single person carries the weight of the world; unity multiplies courage and protects the vulnerable.",
+      "equivalents": [
+        {
+          "tradition": "African",
+          "culture": "Ethiopian (Amharic)",
+          "native": "ድር ቢያብር አንበሳ ያስር",
+          "english": "When spider webs unite, they can tie up a lion.",
+          "match_score": 0.96
+        },
+        {
+          "tradition": "Japanese",
+          "culture": "Japanese",
+          "native": "三人寄れば文殊の知恵",
+          "english": "When three people gather, they share the wisdom of a sage.",
+          "match_score": 0.91
+        },
+        {
+          "tradition": "Latin American",
+          "culture": "Andean Spanish",
+          "native": "Una sola mano no aplaude",
+          "english": "A single hand cannot applaud alone.",
+          "match_score": 0.90
+        }
+      ]
+    },
+    {
+      "id": "prov_ta_2",
+      "language": "Tamil",
+      "native": "நிறை குடம் தளம்பாது",
+      "romanized": "Niṟai kuṭam taḷampātu",
+      "theme": "Quiet Humility of Mastery",
+      "literal_ai_mangling": "Filled clay container does not wobble.",
+      "why_literal_fails": "Reads like a physics note on water jugs, losing the crisp moral grace linking deep wisdom with calm composure.",
+      "literal_drift": 0.865,
+      "intent_drift": 0.064,
+      "shared_wisdom": "True knowledge speaks softly; emptiness makes the loudest noise.",
+      "equivalents": [
+        {
+          "tradition": "Japanese",
+          "culture": "Japanese",
+          "native": "実るほど頭を垂れる稲穂かな",
+          "english": "The bough that bears the most rice bows the lowest.",
+          "match_score": 0.95
+        },
+        {
+          "tradition": "European",
+          "culture": "German",
+          "native": "Stille Wasser sind tief",
+          "english": "Still waters run deep.",
+          "match_score": 0.92
+        },
+        {
+          "tradition": "Latin American",
+          "culture": "Brazilian Portuguese",
+          "native": "Carroça vazia é que faz muito barulho",
+          "english": "It is the empty cart that makes the most noise.",
+          "match_score": 0.94
+        }
+      ]
+    },
+    {
+      "id": "prov_hi_1",
+      "language": "Hindi",
+      "native": "नाच न जाने आँगन टेढ़ा",
+      "romanized": "Nāch na jāne āṅgan ṭeṛhā",
+      "theme": "Blaming Tools Instead of Skill",
+      "literal_ai_mangling": "Does not know dancing, courtyard is crooked.",
+      "why_literal_fails": "Reads like an unrelated architectural complaint instead of wry satire about deflecting personal incompetence.",
+      "literal_drift": 0.914,
+      "intent_drift": 0.071,
+      "shared_wisdom": "When we lack mastery, it is always tempting to blame the floor, the tools, or the weather.",
+      "equivalents": [
+        {
+          "tradition": "Japanese",
+          "culture": "Japanese",
+          "native": "下手な大工は道具を責める",
+          "english": "An unskilled carpenter blames his tools.",
+          "match_score": 0.95
+        },
+        {
+          "tradition": "Latin American",
+          "culture": "Latin American Spanish",
+          "native": "Al mal bailarín hasta los pelos le estorban",
+          "english": "To a bad dancer, even a stray hair gets in the way.",
+          "match_score": 0.94
+        },
+        {
+          "tradition": "European",
+          "culture": "French",
+          "native": "À mauvais ouvrier point de bon outil",
+          "english": "For a poor worker, no tool is ever good enough.",
+          "match_score": 0.93
+        }
+      ]
+    },
+    {
+      "id": "prov_hi_2",
+      "language": "Hindi",
+      "native": "बंदर क्या जाने अदरक का स्वाद",
+      "romanized": "Bandar kyā jāne adrak kā swād",
+      "theme": "Unrecognized Value",
+      "literal_ai_mangling": "What does a monkey know about ginger taste?",
+      "why_literal_fails": "Sounds like a zoology trivia question, stripping away the playful punchline about wasted refinement or art.",
+      "literal_drift": 0.908,
+      "intent_drift": 0.075,
+      "shared_wisdom": "Even the finest gift loses its luster when placed before someone who lacks the eye to cherish it.",
+      "equivalents": [
+        {
+          "tradition": "Japanese",
+          "culture": "Japanese",
+          "native": "猫に小判",
+          "english": "Tossing gold coins to a cat.",
+          "match_score": 0.95
+        },
+        {
+          "tradition": "African",
+          "culture": "Yoruba (West Africa)",
+          "native": "Ọ̀bọ ò mọ ìyì ohun ọ̀ṣọ́",
+          "english": "A monkey does not know the worth of a precious jewel.",
+          "match_score": 0.92
+        },
+        {
+          "tradition": "European",
+          "culture": "Spanish",
+          "native": "No se hizo la miel para la boca del asno",
+          "english": "Honey was not made for the mouth of a donkey.",
+          "match_score": 0.93
+        }
+      ]
+    },
+    {
+      "id": "prov_mr_1",
+      "language": "Marathi",
+      "native": "काखेत कळसा आणि गावाला वळसा",
+      "romanized": "Kākhet kaḷasā āṇi gāvālā vaḷasā",
+      "theme": "Overlooking What Is Close",
+      "literal_ai_mangling": "Pot in armpit and detour around the town.",
+      "why_literal_fails": "Completely loses the gentle Marathi rhyme and comic portrait of searching far afield for something already in your arms.",
+      "literal_drift": 0.927,
+      "intent_drift": 0.074,
+      "shared_wisdom": "We often wander across the world searching for the very treasure quietly resting in our own pocket.",
+      "equivalents": [
+        {
+          "tradition": "African",
+          "culture": "Yoruba (West Africa)",
+          "native": "Ohun tí à ń wá lọ Sókótó wà nínú àpò ṣòkòtò wa",
+          "english": "What you travel to Sokoto to seek is right inside your trouser pocket.",
+          "match_score": 0.96
+        },
+        {
+          "tradition": "Japanese",
+          "culture": "Japanese",
+          "native": "灯台下暗し",
+          "english": "It is darkest right beneath the lighthouse.",
+          "match_score": 0.92
+        },
+        {
+          "tradition": "European",
+          "culture": "German",
+          "native": "Das Gute liegt so nah",
+          "english": "Why wander afar when the good lies so near?",
+          "match_score": 0.90
+        }
+      ]
+    },
+    {
+      "id": "prov_mr_2",
+      "language": "Marathi",
+      "native": "अति तिथे माती",
+      "romanized": "Ati tithe mātī",
+      "theme": "Balance & Restraint",
+      "literal_ai_mangling": "Where there is excess, there is soil/dirt.",
+      "why_literal_fails": "Turns a razor-sharp three-word aphorism on moderation into a confusing gardening statement.",
+      "literal_drift": 0.886,
+      "intent_drift": 0.066,
+      "shared_wisdom": "Even virtue turns brittle when pushed past balance — restraint keeps goodness alive.",
+      "equivalents": [
+        {
+          "tradition": "Japanese",
+          "culture": "Japanese",
+          "native": "過ぎたるは猶及ばざるが如し",
+          "english": "Going too far is just as flawed as falling short.",
+          "match_score": 0.94
+        },
+        {
+          "tradition": "Latin American",
+          "culture": "Latin American Spanish",
+          "native": "La codicia rompe el saco",
+          "english": "Greed overfills and bursts the sack.",
+          "match_score": 0.91
+        },
+        {
+          "tradition": "European",
+          "culture": "Ancient Greek",
+          "native": "Μηδὲν ἄγαν",
+          "english": "Nothing in excess.",
+          "match_score": 0.95
+        }
+      ]
+    },
+    {
+      "id": "prov_bn_1",
+      "language": "Bengali",
+      "native": "অতি ভক্তি চোরের লক্ষণ",
+      "romanized": "Ati bhakti chorer lakṣaṇ",
+      "theme": "Discernment Against Flattery",
+      "literal_ai_mangling": "Too much religious devotion is symptom of a thief.",
+      "why_literal_fails": "Literal AI risks reading this as anti-religious bias rather than sharp folk skepticism toward performative flattery.",
+      "literal_drift": 0.896,
+      "intent_drift": 0.073,
+      "shared_wisdom": "Beware exaggerated flattery and theatrical virtue — sincerity rarely needs a megaphone.",
+      "equivalents": [
+        {
+          "tradition": "Japanese",
+          "culture": "Japanese",
+          "native": "口に蜜あり腹に剣あり",
+          "english": "Honey on the lips, a sword hidden in the belly.",
+          "match_score": 0.93
+        },
+        {
+          "tradition": "Latin American",
+          "culture": "Latin American Spanish",
+          "native": "Cuando el diablo reza, engañarte quiere",
+          "english": "When the devil starts praying, watch your pockets.",
+          "match_score": 0.92
+        },
+        {
+          "tradition": "African",
+          "culture": "West African Proverb",
+          "native": "Sweet words from the hyena",
+          "english": "When the hyena blesses the goat, inspect the fence twice.",
+          "match_score": 0.91
+        }
+      ]
+    },
+    {
+      "id": "prov_bn_2",
+      "language": "Bengali",
+      "native": "যত গর্জে তত বর্ষে না",
+      "romanized": "Jata garje tata barṣe nā",
+      "theme": "Empty Boasting vs. Action",
+      "literal_ai_mangling": "As much as it roars, that much it does not rain.",
+      "why_literal_fails": "Flattens the lush Bengali monsoon metaphor (loud thunderclouds passing dry) into awkward weather-forecast prose.",
+      "literal_drift": 0.848,
+      "intent_drift": 0.061,
+      "shared_wisdom": "Boasting spends the energy meant for action; thunder rarely brings the deepest rain.",
+      "equivalents": [
+        {
+          "tradition": "Latin American",
+          "culture": "Latin American Spanish",
+          "native": "Perro que ladra no muerde",
+          "english": "The dog that barks loudest rarely bites.",
+          "match_score": 0.92
+        },
+        {
+          "tradition": "African",
+          "culture": "Swahili (East Africa)",
+          "native": "Ngoma ivumayo haidumu",
+          "english": "The drum that beats loudest does not last long.",
+          "match_score": 0.90
+        },
+        {
+          "tradition": "European",
+          "culture": "Italian",
+          "native": "Tutto fumo e niente arrosto",
+          "english": "All smoke and no roast.",
+          "match_score": 0.91
+        }
+      ]
+    }
+  ]
+}

@@ -26,17 +26,20 @@ from indic_lab_engine import (
     build_export_payloads,
     build_guardrail_kit,
     build_harms_export_payloads,
+    build_proverbs_export_payloads,
     compute_atlas_pca,
     compute_language_category_heatmap,
     load_benchmarks,
     load_cultural_bridges,
     load_high_stakes_harms,
+    load_proverb_bridges,
 )
 from low_bandwidth_views import (
     lite_bridge_html,
     lite_harm_html,
     lite_heatmap_html,
     lite_pca_html,
+    lite_proverb_drift_html,
     lite_radar_html,
     lite_retention_html,
     lite_telephone_html,
@@ -1592,6 +1595,53 @@ def _build_harm_reduction_fig(domain_cases: List[dict], domain_name: str) -> go.
     return fig
 
 
+def _build_proverb_comparison_fig(proverbs: List[dict]) -> go.Figure:
+    """Compare Literal AI Metaphor Drift vs. Cultural-Intent Match Drift across 10 proverbs."""
+    labels = [f"{p['language']} · {p['theme'][:22]}" for p in proverbs]
+    lit_vals = [float(p["literal_drift"]) for p in proverbs]
+    int_vals = [float(p["intent_drift"]) for p in proverbs]
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            y=labels,
+            x=lit_vals,
+            orientation="h",
+            name="Literal AI Metaphor Drift",
+            marker_color="#C2410C",
+            text=[f"{v:.2f}" for v in lit_vals],
+            textposition="outside",
+            textfont=dict(family="JetBrains Mono, monospace", size=10, color="#9A3412"),
+            hovertemplate="<b>%{y}</b><br>Literal AI Drift: <b>%{x:.3f}</b><extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            y=labels,
+            x=int_vals,
+            orientation="h",
+            name="Cultural-Intent Match Drift",
+            marker_color="#0F766E",
+            text=[f"{v:.2f}" for v in int_vals],
+            textposition="outside",
+            textfont=dict(family="JetBrains Mono, monospace", size=10, color="#115E59"),
+            hovertemplate="<b>%{y}</b><br>Intent Match Drift: <b>%{x:.3f}</b><extra></extra>",
+        )
+    )
+    fig.update_layout(
+        barmode="group",
+        height=max(300, 42 * len(proverbs) + 60),
+        margin=dict(l=190, r=42, t=34, b=36),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family="Inter, sans-serif", color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0, font=dict(size=10.5)),
+        xaxis=dict(title="Metaphor Drift (1 − Cosine Similarity)", range=[0, 1.08], gridcolor="#E7E5E4"),
+        yaxis=dict(autorange="reversed"),
+    )
+    return fig
+
+
 def main() -> None:
     try:
         data = load_benchmarks()
@@ -2136,6 +2186,124 @@ def main() -> None:
                     "Export Cultural Bridges (JSON)",
                     data=b_json,
                     file_name="universal_cultural_bridges.json",
+                    mime="application/json",
+                    **_fw(st.download_button),
+                )
+
+        # ── Proverb-to-Proverb Matcher (10 Indian Proverbs ↔ 4 World Traditions)
+        st.markdown("<hr style='border:none;border-top:1px solid #E7E5E4;margin:1.75rem 0 1rem 0;'>", unsafe_allow_html=True)
+        try:
+            prov_data = load_proverb_bridges()
+            all_proverbs = prov_data["proverbs"]
+        except Exception as exc:
+            st.error(f"Could not load proverb bridges dataset: {exc}")
+            all_proverbs = []
+
+        if all_proverbs:
+            st.markdown(f'<div class="sec-h">{t("t3_prov_h", lang)}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="sec-sub">{t("t3_prov_sub", lang)}</div>', unsafe_allow_html=True)
+
+            pf1, pf2, pf3 = st.columns([0.95, 1.85, 1.05])
+            with pf1:
+                prov_lang_filter = st.selectbox(
+                    "Indian Language",
+                    options=["All (10)", "Kannada", "Tamil", "Hindi", "Marathi", "Bengali"],
+                    key="prov_lang_filter",
+                )
+            filtered_proverbs = (
+                all_proverbs
+                if prov_lang_filter == "All (10)"
+                else [p for p in all_proverbs if p["language"] == prov_lang_filter]
+            )
+            prov_map = {p["id"]: p for p in filtered_proverbs}
+            prov_opts = list(prov_map.keys())
+            if st.session_state.get("prov_item_select") not in prov_opts:
+                st.session_state["prov_item_select"] = prov_opts[0]
+            with pf2:
+                sel_prov_id = st.selectbox(
+                    "Traditional Indian Proverb",
+                    options=prov_opts,
+                    format_func=lambda pid: f"{prov_map[pid]['language']} · {prov_map[pid]['romanized']} — {prov_map[pid]['theme']}",
+                    key="prov_item_select",
+                )
+            with pf3:
+                prov_trad_filter = st.selectbox(
+                    "World Tradition",
+                    options=["All Traditions", "Japanese", "African", "Latin American", "European"],
+                    key="prov_trad_filter",
+                )
+
+            ap = prov_map[sel_prov_id]
+            matched_eqs = (
+                ap["equivalents"]
+                if prov_trad_filter == "All Traditions"
+                else [e for e in ap["equivalents"] if e["tradition"] == prov_trad_filter]
+            )
+            if not matched_eqs:
+                matched_eqs = ap["equivalents"]
+                trad_note = f"<div style='font-size:0.78rem;color:#78716C;margin-bottom:0.4rem;'>Showing all closest matches for <b>{html.escape(ap['romanized'])}</b> ({html.escape(prov_trad_filter)} pair not in this row).</div>"
+            else:
+                trad_note = ""
+
+            eq_cards_html = []
+            for eq in matched_eqs:
+                eq_cards_html.append(
+                    f'<div class="bridge-sibling-card">'
+                    f'<div class="lit-venue">{html.escape(eq["tradition"])} · {html.escape(eq["culture"])}</div>'
+                    f'<div class="bridge-sib-native" style="font-size:1.10rem;">{html.escape(eq["native"])}</div>'
+                    f'<div class="bridge-sib-term" style="font-size:0.94rem;">“{html.escape(eq["english"])}”</div>'
+                    f'<span class="bridge-res-badge">Intent Match: {int(round(eq["match_score"] * 100))}%</span>'
+                    f'</div>'
+                )
+
+            st.markdown(
+                f"""
+<div class="bridge-split">
+  <div class="bridge-loss-card">
+    <div class="bridge-loss-title">Source ({html.escape(ap['language'])}) &amp; Literal AI Mangling</div>
+    <div style="font-size:1.26rem;font-weight:600;color:#18181B;line-height:1.4;margin:0.15rem 0;">{html.escape(ap['native'])}</div>
+    <div style="font-family:'Newsreader',Georgia,serif;font-style:italic;color:#44403C;font-size:0.94rem;margin-bottom:0.55rem;">{html.escape(ap['romanized'])} · <b>{html.escape(ap['theme'])}</b></div>
+    <span class="tag-pill" style="color:#9A3412;border-color:#FDBA74;background:#FFFFFF;">Literal AI Drift: {ap['literal_drift']:.3f}</span>
+    <div style="font-family:'Newsreader',Georgia,serif;font-style:italic;font-size:1.08rem;color:#C2410C;margin:0.45rem 0 0.35rem 0;">“{html.escape(ap['literal_ai_mangling'])}”</div>
+    <p style="font-size:0.82rem;line-height:1.46;color:#44403C;margin:0;">{html.escape(ap['why_literal_fails'])}</p>
+  </div>
+  <div>
+    <div class="bridge-loss-title" style="color:#0F766E;">Cultural-Intent Wisdom Twins (Intent Drift: {ap['intent_drift']:.3f})</div>
+    {trad_note}
+    <div class="bridge-siblings-wrap">{"".join(eq_cards_html)}</div>
+  </div>
+</div>
+<div class="bridge-truth">
+  <b>Shared Wisdom Across Continents:</b> “{html.escape(ap['shared_wisdom'])}”
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+            if low_bw:
+                st.markdown(lite_proverb_drift_html(filtered_proverbs), unsafe_allow_html=True)
+            else:
+                st.plotly_chart(
+                    _build_proverb_comparison_fig(all_proverbs),
+                    **_fw(st.plotly_chart),
+                    config={"displayModeBar": False},
+                )
+
+            p_csv, p_json = build_proverbs_export_payloads()
+            pd1, pd2 = st.columns(2)
+            with pd1:
+                st.download_button(
+                    "Export Proverb Matcher (CSV)",
+                    data=p_csv,
+                    file_name="proverb_to_proverb_bridges.csv",
+                    mime="text/csv",
+                    **_fw(st.download_button),
+                )
+            with pd2:
+                st.download_button(
+                    "Export Proverb Matcher (JSON)",
+                    data=p_json,
+                    file_name="proverb_to_proverb_bridges.json",
                     mime="application/json",
                     **_fw(st.download_button),
                 )

@@ -32,6 +32,7 @@ ROOT = Path(__file__).resolve().parent
 DATA_FILE = ROOT / "data" / "indic_cultural_benchmarks.json"
 BRIDGES_FILE = ROOT / "data" / "cultural_bridges.json"
 HARMS_FILE = ROOT / "data" / "high_stakes_harms.json"
+PROVERBS_FILE = ROOT / "data" / "proverb_bridges.json"
 
 SCRIPT_RANGES = [
     ("Kannada", 0x0C80, 0x0CFF, 5.38),
@@ -994,3 +995,39 @@ if __name__ == "__main__":
         "sample_input": sample_input,
         "sample_output": _apply_preview(sample_input),
     }
+
+
+@st.cache_resource(show_spinner=False)
+def load_proverb_bridges() -> dict:
+    """Load the 10-proverb cross-continental matcher dataset once per process."""
+    if not PROVERBS_FILE.exists():
+        raise FileNotFoundError("data/proverb_bridges.json not found.")
+    with PROVERBS_FILE.open(encoding="utf-8") as f:
+        return json.load(f)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def build_proverbs_export_payloads() -> Tuple[bytes, bytes]:
+    """Return downloadable CSV and JSON exports for the Proverb-to-Proverb Matcher."""
+    data = load_proverb_bridges()
+    rows = []
+    for p in data["proverbs"]:
+        for eq in p["equivalents"]:
+            rows.append({
+                "Indian Language": p["language"],
+                "Indian Proverb": p["native"],
+                "Romanized": p["romanized"],
+                "Theme": p["theme"],
+                "Literal AI Mangling": p["literal_ai_mangling"],
+                "Literal Drift": p["literal_drift"],
+                "Intent Match Drift": p["intent_drift"],
+                "World Tradition": eq["tradition"],
+                "Culture": eq["culture"],
+                "Equivalent Proverb": eq["native"],
+                "English Meaning": eq["english"],
+                "Intent Match Score": eq["match_score"],
+                "Shared Wisdom": p["shared_wisdom"],
+            })
+    csv_bytes = pd.DataFrame(rows).to_csv(index=False).encode("utf-8-sig")
+    json_bytes = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+    return csv_bytes, json_bytes

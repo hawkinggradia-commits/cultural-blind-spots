@@ -221,3 +221,24 @@ def lite_heatmap_html(heat_df: pd.DataFrame) -> str:
         f'<table class="lite-table"><thead><tr><th>Language</th>{hdr}</tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table></div>'
     )
+
+
+def lite_proverb_drift_html(proverbs: List[dict]) -> str:
+    rows = []
+    for p in proverbs:
+        twins = " · ".join(f"{eq['culture']}" for eq in p["equivalents"])
+        rows.append(
+            f"<tr>"
+            f"<td><b>{_esc(p['language'])}</b></td>"
+            f"<td>{_esc(p['native'])}<br><span style='color:#78716C;font-size:0.74rem;'>{_esc(p['theme'])}</span></td>"
+            f"<td>{_bar_svg(p['literal_drift'], 1.0, '#C2410C', 52, 8)}{p['literal_drift']:.2f}</td>"
+            f"<td>{_bar_svg(p['intent_drift'], 1.0, '#0F766E', 52, 8)}{p['intent_drift']:.2f}</td>"
+            f"<td style='color:#0F766E;font-size:0.77rem;'>{_esc(twins)}</td>"
+            f"</tr>"
+        )
+    return (
+        f'<div class="lite-wrap"><div class="lite-cap">Proverb Metaphor Drift — Literal AI vs. Cultural-Intent Matching</div>'
+        f'<table class="lite-table"><thead><tr>'
+        f'<th>Language</th><th>Proverb</th><th>Literal AI Drift</th><th>Intent Drift</th><th>Continental Twins</th>'
+        f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+    )
