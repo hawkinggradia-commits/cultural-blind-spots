@@ -33,6 +33,7 @@ DATA_FILE = ROOT / "data" / "indic_cultural_benchmarks.json"
 BRIDGES_FILE = ROOT / "data" / "cultural_bridges.json"
 HARMS_FILE = ROOT / "data" / "high_stakes_harms.json"
 PROVERBS_FILE = ROOT / "data" / "proverb_bridges.json"
+KINSHIP_FILE = ROOT / "data" / "kinship_nuances.json"
 
 SCRIPT_RANGES = [
     ("Kannada", 0x0C80, 0x0CFF, 5.38),
@@ -1031,3 +1032,37 @@ def build_proverbs_export_payloads() -> Tuple[bytes, bytes]:
     csv_bytes = pd.DataFrame(rows).to_csv(index=False).encode("utf-8-sig")
     json_bytes = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
     return csv_bytes, json_bytes
+
+
+@st.cache_resource(show_spinner=False)
+def load_kinship_nuances() -> dict:
+    """Load the Kinship & Respect Nuance Inspector dataset once per process."""
+    if not KINSHIP_FILE.exists():
+        raise FileNotFoundError("data/kinship_nuances.json not found.")
+    with KINSHIP_FILE.open(encoding="utf-8") as f:
+        return json.load(f)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def build_kinship_dataframe_and_exports() -> Tuple[pd.DataFrame, bytes, bytes]:
+    """Return comparison DataFrame plus CSV and JSON downloads for kinship terms."""
+    data = load_kinship_nuances()
+    rows = []
+    for k in data["items"]:
+        cut_pct = round(((k["unanchored_drift"] - k["anchored_drift"]) / max(k["unanchored_drift"], 1e-6)) * 100.0, 1)
+        rows.append({
+            "Kinship Term": f"{k['term']} ({k['native_scripts']})",
+            "Languages": k["languages"],
+            "English Collapses To": k["collapsed_english"],
+            "Western Drift": k["unanchored_drift"],
+            "Anchored Drift": k["anchored_drift"],
+            "Drift Cut (%)": f"−{cut_pct:.0f}%",
+            "Warmth Lost (%)": f"{k['warmth_loss_pct']}%",
+            "Hierarchy Lost (%)": f"{k['hierarchy_loss_pct']}%",
+            "Lineage & Social Respect": k["hierarchy_encoded"],
+            "Civic Extension": k["civic_extension"],
+        })
+    df = pd.DataFrame(rows)
+    csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
+    json_bytes = json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8")
+    return df, csv_bytes, json_bytes

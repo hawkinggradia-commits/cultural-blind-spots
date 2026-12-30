@@ -26,18 +26,21 @@ from indic_lab_engine import (
     build_export_payloads,
     build_guardrail_kit,
     build_harms_export_payloads,
+    build_kinship_dataframe_and_exports,
     build_proverbs_export_payloads,
     compute_atlas_pca,
     compute_language_category_heatmap,
     load_benchmarks,
     load_cultural_bridges,
     load_high_stakes_harms,
+    load_kinship_nuances,
     load_proverb_bridges,
 )
 from low_bandwidth_views import (
     lite_bridge_html,
     lite_harm_html,
     lite_heatmap_html,
+    lite_kinship_drift_html,
     lite_pca_html,
     lite_proverb_drift_html,
     lite_radar_html,
@@ -1642,6 +1645,60 @@ def _build_proverb_comparison_fig(proverbs: List[dict]) -> go.Figure:
     return fig
 
 
+def _build_kinship_drift_fig(items: List[dict], show_anchored: bool) -> go.Figure:
+    """Horizontal bar comparison of Western embedding drift vs. Cultural Anchor restoration on kinship terms."""
+    labels = [f"{k['term']}  →  “{k['collapsed_english']}”" for k in items]
+    west_vals = [float(k["unanchored_drift"]) for k in items]
+    anc_vals = [float(k["anchored_drift"]) for k in items]
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            y=labels,
+            x=west_vals,
+            orientation="h",
+            name="Western Embedding Drift (Unanchored)",
+            marker_color="#C2410C",
+            text=[f"{v:.2f}" for v in west_vals],
+            textposition="outside",
+            textfont=dict(family="JetBrains Mono, monospace", size=10, color="#9A3412"),
+            customdata=[[k["languages"], k["warmth_loss_pct"], k["hierarchy_loss_pct"]] for k in items],
+            hovertemplate=(
+                "<b>%{y}</b><br>"
+                "Languages: %{customdata[0]}<br>"
+                "Western Drift: <b>%{x:.3f}</b><br>"
+                "Warmth Lost: %{customdata[1]}% · Hierarchy Erased: %{customdata[2]}%<extra></extra>"
+            ),
+        )
+    )
+    if show_anchored:
+        fig.add_trace(
+            go.Bar(
+                y=labels,
+                x=anc_vals,
+                orientation="h",
+                name="With Cultural Anchor (Restored)",
+                marker_color="#0F766E",
+                text=[f"{v:.2f}" for v in anc_vals],
+                textposition="outside",
+                textfont=dict(family="JetBrains Mono, monospace", size=10, color="#115E59"),
+                hovertemplate="<b>%{y}</b><br>Anchored Drift: <b>%{x:.3f}</b><extra></extra>",
+            )
+        )
+    fig.update_layout(
+        barmode="group",
+        height=max(260, 40 * len(items) + 75),
+        margin=dict(l=215, r=42, t=34, b=36),
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAF9F6",
+        font=dict(family="Inter, sans-serif", color="#18181B"),
+        legend=dict(orientation="h", yanchor="bottom", y=1.03, xanchor="left", x=0, font=dict(size=10.5)),
+        xaxis=dict(title="Semantic Drift (1 − Cosine Similarity)", range=[0, 1.08], gridcolor="#E7E5E4"),
+        yaxis=dict(autorange="reversed"),
+    )
+    return fig
+
+
 def main() -> None:
     try:
         data = load_benchmarks()
@@ -1676,6 +1733,8 @@ def main() -> None:
         st.session_state["bridge_select"] = "kn_ooru"
     if "bridge_view_radio" not in st.session_state:
         st.session_state["bridge_view_radio"] = "Focused Radial Empathy Network"
+    if "kin_anchor_toggle" not in st.session_state:
+        st.session_state["kin_anchor_toggle"] = True
 
     # ── Top Accessibility & Rural Connectivity Bar ───────────────────────────
     ab_left, ab_right = st.columns([2.25, 1.15])
@@ -2751,9 +2810,114 @@ def main() -> None:
         )
 
     # ═════════════════════════════════════════════════════════════════════════
-    # TAB 7 — CROSS-LINGUAL ATLAS & 2025–2026 RESEARCH CONTEXT
+    # TAB 7 — KINSHIP INSPECTOR, CROSS-LINGUAL ATLAS & 2025–2026 CONTEXT
     # ═════════════════════════════════════════════════════════════════════════
     with tab3:
+        # ── Kinship & Respect Nuance Inspector ───────────────────────────────
+        try:
+            kin_data = load_kinship_nuances()
+            kin_items = kin_data["items"]
+        except Exception as exc:
+            st.error(f"Could not load kinship nuance dataset: {exc}")
+            kin_items = []
+
+        if kin_items:
+            st.markdown(f'<div class="sec-h">{t("t7_kin_h", lang)}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="sec-sub">{t("t7_kin_sub", lang)}</div>', unsafe_allow_html=True)
+
+            kc1, kc2, kc3 = st.columns([1.15, 1.65, 1.15])
+            with kc1:
+                kin_bucket = st.selectbox(
+                    "Collapsed English Word",
+                    options=["All (10)", "brother", "sister", "uncle", "aunt / grandmother"],
+                    key="kin_bucket_filter",
+                )
+            filtered_kin = (
+                kin_items
+                if kin_bucket == "All (10)"
+                else [k for k in kin_items if k["bucket"] == kin_bucket]
+            )
+            kin_map = {k["id"]: k for k in filtered_kin}
+            kin_opts = list(kin_map.keys())
+            if st.session_state.get("kin_term_select") not in kin_opts:
+                st.session_state["kin_term_select"] = kin_opts[0]
+            with kc2:
+                sel_kin_id = st.selectbox(
+                    "Inspect Kinship Term",
+                    options=kin_opts,
+                    format_func=lambda kid: f"{kin_map[kid]['term']} ({kin_map[kid]['native_scripts']}) → “{kin_map[kid]['collapsed_english']}”",
+                    key="kin_term_select",
+                )
+            with kc3:
+                st.markdown("<div style='height:0.35rem;'></div>", unsafe_allow_html=True)
+                kin_anchor_on = st.toggle(
+                    "Restore with Cultural Anchor",
+                    key="kin_anchor_toggle",
+                )
+
+            ak = kin_map[sel_kin_id]
+            k_cut = ((ak["unanchored_drift"] - ak["anchored_drift"]) / max(ak["unanchored_drift"], 1e-6)) * 100.0
+            st.markdown(
+                f"""
+<div class="bridge-split">
+  <div class="bridge-loss-card">
+    <div class="bridge-loss-title">Western Embedding Collapse</div>
+    <div style="font-size:1.35rem;font-weight:700;color:#18181B;">{html.escape(ak['term'])} <span style="font-weight:500;color:#78716C;font-size:1.05rem;">({html.escape(ak['native_scripts'])})</span></div>
+    <div class="bridge-gloss" style="font-size:1.25rem;">→ “{html.escape(ak['collapsed_english'])}”</div>
+    <span class="tag-pill" style="color:#9A3412;border-color:#FDBA74;background:#FFFFFF;">Drift: {ak['unanchored_drift']:.3f} · Warmth Lost: {ak['warmth_loss_pct']}% · Hierarchy Lost: {ak['hierarchy_loss_pct']}%</span>
+    <p style="font-size:0.80rem;color:#78716C;margin:0.55rem 0 0 0;"><b>Languages:</b> {html.escape(ak['languages'])}</p>
+  </div>
+  <div class="harm-stage-card safe">
+    <div class="harm-stage-label" style="color:#115E59;">Relational Nuance Restored via Cultural Anchor (−{k_cut:.0f}% → {ak['anchored_drift']:.3f})</div>
+    <p class="harm-body"><b>Lineage &amp; Hierarchy:</b> {html.escape(ak['hierarchy_encoded'])}</p>
+    <p class="harm-body"><b>Family Warmth:</b> {html.escape(ak['warmth_encoded'])}</p>
+    <p class="harm-body"><b>Civic Extension:</b> {html.escape(ak['civic_extension'])}</p>
+    <p class="harm-body" style="margin-top:0.5rem;padding-top:0.45rem;border-top:1px solid #99F6E4;font-size:0.80rem;color:#134E4A;"><b>Anchor:</b> {html.escape(ak['cultural_anchor'])}</p>
+  </div>
+</div>
+""",
+                unsafe_allow_html=True,
+            )
+
+            if low_bw:
+                st.markdown(lite_kinship_drift_html(filtered_kin), unsafe_allow_html=True)
+            else:
+                st.plotly_chart(
+                    _build_kinship_drift_fig(filtered_kin, kin_anchor_on),
+                    **_fw(st.plotly_chart),
+                    config={"displayModeBar": False},
+                )
+
+            kin_df, k_csv, k_json = build_kinship_dataframe_and_exports()
+            st.dataframe(
+                kin_df[["Kinship Term", "Languages", "English Collapses To", "Western Drift", "Anchored Drift", "Drift Cut (%)", "Warmth Lost (%)", "Hierarchy Lost (%)"]],
+                hide_index=True,
+                column_config={
+                    "Western Drift": st.column_config.ProgressColumn("Western Drift", min_value=0.0, max_value=1.0, format="%.3f"),
+                    "Anchored Drift": st.column_config.ProgressColumn("Anchored Drift", min_value=0.0, max_value=1.0, format="%.3f"),
+                },
+                **_fw(st.dataframe),
+            )
+            kd1, kd2 = st.columns(2)
+            with kd1:
+                st.download_button(
+                    "Export Kinship Nuance Table (CSV)",
+                    data=k_csv,
+                    file_name="kinship_respect_nuances.csv",
+                    mime="text/csv",
+                    **_fw(st.download_button),
+                )
+            with kd2:
+                st.download_button(
+                    "Export Kinship Nuance Table (JSON)",
+                    data=k_json,
+                    file_name="kinship_respect_nuances.json",
+                    mime="application/json",
+                    **_fw(st.download_button),
+                )
+
+        st.markdown("<hr style='border:none;border-top:1px solid #E7E5E4;margin:1.75rem 0 1rem 0;'>", unsafe_allow_html=True)
+
         atlas_model = st.selectbox(
             "Select Model Embedding Space to Inspect",
             options=model_keys,

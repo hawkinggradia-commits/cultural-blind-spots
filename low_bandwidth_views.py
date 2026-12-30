@@ -242,3 +242,24 @@ def lite_proverb_drift_html(proverbs: List[dict]) -> str:
         f'<th>Language</th><th>Proverb</th><th>Literal AI Drift</th><th>Intent Drift</th><th>Continental Twins</th>'
         f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
     )
+
+
+def lite_kinship_drift_html(items: List[dict]) -> str:
+    rows = []
+    for k in items:
+        cut = ((k["unanchored_drift"] - k["anchored_drift"]) / max(k["unanchored_drift"], 1e-6)) * 100.0
+        rows.append(
+            f"<tr>"
+            f"<td><b>{_esc(k['term'])}</b><br><span style='color:#78716C;font-size:0.74rem;'>{_esc(k['native_scripts'])}</span></td>"
+            f"<td style='color:#9A3412;'>“{_esc(k['collapsed_english'])}”</td>"
+            f"<td>{_bar_svg(k['unanchored_drift'], 1.0, '#C2410C', 52, 8)}{k['unanchored_drift']:.3f}</td>"
+            f"<td>{_bar_svg(k['anchored_drift'], 1.0, '#0F766E', 52, 8)}{k['anchored_drift']:.3f}</td>"
+            f"<td style='color:#0F766E;font-weight:700;'>−{cut:.0f}%</td>"
+            f"</tr>"
+        )
+    return (
+        f'<div class="lite-wrap"><div class="lite-cap">Kinship &amp; Respect Drift — Collapsed English vs. Cultural Anchor</div>'
+        f'<table class="lite-table"><thead><tr>'
+        f'<th>Kinship Term</th><th>English Collapses To</th><th>Western Drift</th><th>Anchored Drift</th><th>Restored</th>'
+        f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
+    )
